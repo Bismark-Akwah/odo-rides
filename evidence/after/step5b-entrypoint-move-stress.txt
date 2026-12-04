@@ -1,0 +1,27 @@
+================================================================
+$ java -cp target/classes com.amalitech.odo.BatchTally stress 
+# 2026-12-04T18:06:43Z  base 8a32565 + BatchTally moved to com.amalitech.odo, uncommitted
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0
+
+================================================================
+$ java -cp target/classes com.amalitech.odo.BatchTally stress 200 4
+# 2026-12-04T18:06:46Z  base 8a32565 + BatchTally moved to com.amalitech.odo, uncommitted
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0
+
+================================================================
+$ java -cp target/classes com.amalitech.odo.BatchTally stress 200 32
+# 2026-12-04T18:06:49Z  base 8a32565 + BatchTally moved to com.amalitech.odo, uncommitted
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0
+
+================================================================
+$ mvn -q package && java -jar target/odo-rides.jar stress
+# 2026-12-04T18:06:53Z  base 8a32565 + BatchTally moved to com.amalitech.odo, uncommitted
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0

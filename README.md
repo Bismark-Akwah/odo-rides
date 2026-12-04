@@ -21,15 +21,19 @@ mvn -q compile
 javac --release 21 -d target/classes $(find src/main/java -name '*.java')
 
 # run the job once and print the driver earnings
-java -cp target/classes BatchTally run
+java -cp target/classes com.amalitech.odo.BatchTally run
 
 # reproduce the failures: runs the job many times and compares each result
 # with the known correct answer (default 200 runs on 16 threads)
-java -cp target/classes BatchTally stress
-java -cp target/classes BatchTally stress 500 8     # runs, then threads
+java -cp target/classes com.amalitech.odo.BatchTally stress
+java -cp target/classes com.amalitech.odo.BatchTally stress 500 8     # runs, then threads
 
 # regenerate the sample data (optional; rewrites data/ and the expected answer)
-java -cp target/classes BatchTally generate
+java -cp target/classes com.amalitech.odo.BatchTally generate
+
+# or build a runnable jar (also runs the tests) and use it the same way
+mvn -q package
+java -jar target/odo-rides.jar stress
 ```
 
 Run `stress` first, before changing anything. It is your evidence: note how many runs
