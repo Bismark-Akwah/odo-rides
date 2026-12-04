@@ -11,20 +11,29 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.amalitech.odo.domain.PoolTrip;
-import com.amalitech.odo.domain.StandardTrip;
+import com.amalitech.odo.domain.Trip;
+import com.amalitech.odo.domain.TripType;
+import com.amalitech.odo.triptypes.PoolTripType;
+import com.amalitech.odo.triptypes.StandardTripType;
 
 class FileTallyTest {
 
-    private final SettlementPolicy policy = new SettlementPolicy();
+    private static final TripType STANDARD = new StandardTripType();
+    private static final TripType POOL = new PoolTripType();
+
+    /** Settles one trip the way the settlement job does: by the trip type's own rule. */
+    private static TripSettlement settle(TripType type, String driverId, String tripId, long fare) {
+        Trip trip = new Trip(driverId, tripId, type, fare);
+        return TripSettlement.of(trip, type.settle(trip));
+    }
 
     @Test
     void multipleTripsForTheSameDriverAddUp() {
         FileTally t = new FileTally();
-        t.add(policy.settle(new StandardTrip("DRIVER_01", "T1", 1000)));   // 800
-        t.add(policy.settle(new StandardTrip("DRIVER_01", "T2", 2000)));   // 1600
-        t.add(policy.settle(new PoolTrip("DRIVER_01", "T3", 1000)));       // 700
-        t.add(policy.settle(new StandardTrip("DRIVER_02", "T4", 500)));    // 400
+        t.add(settle(STANDARD, "DRIVER_01", "T1", 1000));   // 800
+        t.add(settle(STANDARD, "DRIVER_01", "T2", 2000));   // 1600
+        t.add(settle(POOL, "DRIVER_01", "T3", 1000));       // 700
+        t.add(settle(STANDARD, "DRIVER_02", "T4", 500));    // 400
         SettlementResult r = t.toResult(0);
         assertEquals(Map.of("DRIVER_01", 3100L, "DRIVER_02", 400L), r.driverTotals());
         assertEquals(1000, r.poolFares());
@@ -38,7 +47,7 @@ class FileTallyTest {
     @Test
     void duplicateNotesAreListedOnceWhilePoolFaresStillCountEveryTrip() {
         FileTally t = new FileTally();
-        TripSettlement same = policy.settle(new PoolTrip("DRIVER_01", "T1", 1000));
+        TripSettlement same = settle(POOL, "DRIVER_01", "T1", 1000);
         t.add(same);
         t.add(same);
         SettlementResult r = t.toResult(0);
@@ -50,10 +59,10 @@ class FileTallyTest {
     @Test
     void mergingTalliesAddsEverythingAndDeduplicatesNotesAcrossFiles() {
         FileTally a = new FileTally();
-        a.add(policy.settle(new PoolTrip("DRIVER_01", "T1", 1000)));
+        a.add(settle(POOL, "DRIVER_01", "T1", 1000));
         FileTally b = new FileTally();
-        b.add(policy.settle(new PoolTrip("DRIVER_01", "T1", 1000)));
-        b.add(policy.settle(new StandardTrip("DRIVER_02", "T2", 1000)));
+        b.add(settle(POOL, "DRIVER_01", "T1", 1000));
+        b.add(settle(STANDARD, "DRIVER_02", "T2", 1000));
         FileTally merged = new FileTally();
         merged.addAll(a);
         merged.addAll(b);
@@ -101,11 +110,11 @@ class FileTallyTest {
     void controlFiguresAreCountedPerTripTypeAndDriver() {
         FileTally t = new FileTally();
         t.lineRead();
-        t.add(policy.settle(new StandardTrip("DRIVER_01", "T1", 1000)));
+        t.add(settle(STANDARD, "DRIVER_01", "T1", 1000));
         t.lineRead();
-        t.add(policy.settle(new PoolTrip("DRIVER_01", "T2", 2000)));
+        t.add(settle(POOL, "DRIVER_01", "T2", 2000));
         t.lineRead();
-        t.add(policy.settle(new StandardTrip("DRIVER_02", "T3", 500)));
+        t.add(settle(STANDARD, "DRIVER_02", "T3", 500));
         t.fileSettled();
         SettlementStats s = t.toResult(1).stats();
 
@@ -115,8 +124,8 @@ class FileTallyTest {
         assertEquals(3, s.tripsSettled());
         assertEquals(3500, s.grossFares());
         assertEquals(800 + 1400 + 400, s.totalDriverPay());
-        assertEquals(Map.of(SettlementPolicy.STANDARD, new SettlementStats.TypeTotals(2, 1500, 1200),
-                SettlementPolicy.POOL, new SettlementStats.TypeTotals(1, 2000, 1400)), s.byType());
+        assertEquals(Map.of(StandardTripType.CODE, new SettlementStats.TypeTotals(2, 1500, 1200),
+                PoolTripType.CODE, new SettlementStats.TypeTotals(1, 2000, 1400)), s.byType());
         assertEquals(Map.of("DRIVER_01", 2L, "DRIVER_02", 1L), s.tripsByDriver());
         assertEquals(0, s.shareViolations());
     }
@@ -140,11 +149,11 @@ class FileTallyTest {
     void mergingAddsControlFiguresToo() {
         FileTally a = new FileTally();
         a.lineRead();
-        a.add(policy.settle(new StandardTrip("DRIVER_01", "T1", 1000)));
+        a.add(settle(STANDARD, "DRIVER_01", "T1", 1000));
         a.fileSettled();
         FileTally b = new FileTally();
         b.lineRead();
-        b.add(policy.settle(new StandardTrip("DRIVER_01", "T2", 1000)));
+        b.add(settle(STANDARD, "DRIVER_01", "T2", 1000));
         b.fileSettled();
         FileTally merged = new FileTally();
         merged.addAll(a);
@@ -153,7 +162,7 @@ class FileTallyTest {
         assertEquals(2, s.filesSettled());
         assertEquals(2, s.linesRead());
         assertEquals(2, s.tripsSettled());
-        assertEquals(new SettlementStats.TypeTotals(2, 2000, 1600), s.byType().get(SettlementPolicy.STANDARD));
+        assertEquals(new SettlementStats.TypeTotals(2, 2000, 1600), s.byType().get(StandardTripType.CODE));
         assertEquals(Map.of("DRIVER_01", 2L), s.tripsByDriver());
     }
 

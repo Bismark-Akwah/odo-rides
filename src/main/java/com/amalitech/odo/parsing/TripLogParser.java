@@ -1,12 +1,11 @@
 package com.amalitech.odo.parsing;
 
 import java.nio.file.Path;
-import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 
-import com.amalitech.odo.domain.PoolTrip;
-import com.amalitech.odo.domain.StandardTrip;
 import com.amalitech.odo.domain.Trip;
+import com.amalitech.odo.domain.TripType;
+import com.amalitech.odo.domain.TripTypeRegistry;
 
 /**
  * Turns one log line, {@code DRIVER,TRIP_ID,TYPE,FARE}, into a {@link Trip}, or rejects it.
@@ -14,27 +13,17 @@ import com.amalitech.odo.domain.Trip;
  * <p>Nothing is ever skipped: a line that cannot be fully understood throws
  * {@link MalformedRecordException} naming the file, the line and the reason.
  *
- * <p>Stateless, so one instance is safe to share between threads.
+ * <p>The TYPE column must be the exact code of a registered {@link TripType}; the parser itself
+ * knows no trip types, so adding one does not change it.
+ *
+ * <p>Holds no mutable state, so one instance is safe to share between threads.
  */
 public final class TripLogParser {
 
-    @FunctionalInterface
-    private interface TripFactory {
-        Trip create(String driverId, String tripId, long farePesewas);
-    }
+    private final TripTypeRegistry tripTypes;
 
-    /**
-     * The type codes that may appear in the TYPE column. This is the one place the text in the
-     * logs is tied to a trip kind. The compiler cannot check a text-to-type mapping, so
-     * {@code TripLogParserTest} checks that every permitted {@link Trip} kind is reachable from here.
-     */
-    private static final Map<String, TripFactory> TYPES = Map.of(
-            "STANDARD", StandardTrip::new,
-            "POOL", PoolTrip::new);
-
-    /** The type codes this parser accepts. */
-    public static Set<String> supportedTypeCodes() {
-        return TYPES.keySet();
+    public TripLogParser(TripTypeRegistry tripTypes) {
+        this.tripTypes = Objects.requireNonNull(tripTypes, "tripTypes");
     }
 
     public Trip parse(String line, Path file, int lineNo) throws MalformedRecordException {
@@ -56,8 +45,8 @@ public final class TripLogParser {
             throw new MalformedRecordException(file, lineNo, "fare is not a whole number of pesewas: '" + p[3] + "'");
         }
         if (fare < 0) throw new MalformedRecordException(file, lineNo, "negative fare " + fare);
-        TripFactory factory = TYPES.get(type);
-        if (factory == null) throw new MalformedRecordException(file, lineNo, "unknown trip type '" + type + "'");
-        return factory.create(driverId, tripId, fare);
+        TripType tripType = tripTypes.find(type).orElseThrow(
+                () -> new MalformedRecordException(file, lineNo, "unknown trip type '" + type + "'"));
+        return new Trip(driverId, tripId, tripType, fare);
     }
 }

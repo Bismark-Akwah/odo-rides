@@ -4,47 +4,39 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Path;
-import java.util.HashSet;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import com.amalitech.odo.domain.PoolTrip;
-import com.amalitech.odo.domain.StandardTrip;
+import com.amalitech.odo.app.CommandLine;
 import com.amalitech.odo.domain.Trip;
+import com.amalitech.odo.triptypes.PoolTripType;
+import com.amalitech.odo.triptypes.StandardTripType;
 
 class TripLogParserTest {
 
     private static final Path FILE = Path.of("data", "trips_042_h17.log");
-    private final TripLogParser parser = new TripLogParser();
+    private final TripLogParser parser = new TripLogParser(CommandLine.TRIP_TYPES);
 
     @Test
     void parsesAStandardTrip() throws Exception {
-        assertEquals(new StandardTrip("DRIVER_03", "T001-01", 4263),
+        assertEquals(new Trip("DRIVER_03", "T001-01", new StandardTripType(), 4263),
                 parser.parse("DRIVER_03,T001-01,STANDARD,4263", FILE, 1));
     }
 
     @Test
     void parsesAPoolTrip() throws Exception {
-        assertEquals(new PoolTrip("DRIVER_09", "T001-02", 7470),
+        assertEquals(new Trip("DRIVER_09", "T001-02", new PoolTripType(), 7470),
                 parser.parse("DRIVER_09,T001-02,POOL,7470", FILE, 2));
     }
 
-    /**
-     * The DELIVERY guard for the parser. The compiler forces SettlementPolicy to handle every
-     * permitted Trip kind, but it cannot check the text-to-kind mapping here. This test can: it
-     * fails if a Trip kind is added to the sealed interface's permits list without a type code.
-     */
+    /** Every registered type is reachable from the logs by its own code, and to nothing else. */
     @Test
-    void everyPermittedTripKindHasATypeCode() throws Exception {
-        Set<Class<?>> produced = new HashSet<>();
-        for (String code : TripLogParser.supportedTypeCodes()) {
-            produced.add(parser.parse("D1,T1," + code + ",100", FILE, 1).getClass());
+    void everyRegisteredCodeParsesToItsOwnType() throws Exception {
+        for (String code : CommandLine.TRIP_TYPES.codes()) {
+            assertEquals(code, parser.parse("D1,T1," + code + ",100", FILE, 1).type().code());
         }
-        assertEquals(Set.of(Trip.class.getPermittedSubclasses()), produced,
-                "every kind in Trip's permits list needs a type code in TripLogParser");
     }
 
     @ParameterizedTest(name = "[{index}] {1}")

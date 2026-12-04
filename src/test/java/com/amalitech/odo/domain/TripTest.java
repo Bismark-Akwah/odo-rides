@@ -5,29 +5,40 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
-/** The records refuse to exist in an invalid state, whoever constructs them. */
+import com.amalitech.odo.triptypes.PoolTripType;
+import com.amalitech.odo.triptypes.StandardTripType;
+
+/** The record refuses to exist in an invalid state, whoever constructs it. */
 class TripTest {
+
+    private static final TripType STANDARD = new StandardTripType();
 
     @Test
     void rejectsEmptyDriverId() {
         assertEquals("empty driver id",
-                assertThrows(IllegalArgumentException.class, () -> new StandardTrip("", "T1", 100)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> new Trip("", "T1", STANDARD, 100)).getMessage());
     }
 
     @Test
     void rejectsEmptyTripId() {
         assertEquals("empty trip id",
-                assertThrows(IllegalArgumentException.class, () -> new PoolTrip("D1", "", 100)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> new Trip("D1", "", STANDARD, 100)).getMessage());
+    }
+
+    @Test
+    void rejectsMissingTripType() {
+        assertEquals("no trip type",
+                assertThrows(IllegalArgumentException.class, () -> new Trip("D1", "T1", null, 100)).getMessage());
     }
 
     @Test
     void rejectsNegativeFare() {
         assertEquals("negative fare -1",
-                assertThrows(IllegalArgumentException.class, () -> new StandardTrip("D1", "T1", -1)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> new Trip("D1", "T1", STANDARD, -1)).getMessage());
     }
 
     @Test
     void acceptsZeroFare() {
-        assertEquals(0, new PoolTrip("D1", "T1", 0).farePesewas());
+        assertEquals(0, new Trip("D1", "T1", new PoolTripType(), 0).farePesewas());
     }
 }

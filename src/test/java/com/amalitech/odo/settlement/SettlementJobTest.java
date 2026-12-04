@@ -24,9 +24,12 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.amalitech.odo.app.CommandLine;
 import com.amalitech.odo.parsing.TripLogParser;
 
 class SettlementJobTest {
+
+    private static final TripLogParser PARSER = new TripLogParser(CommandLine.TRIP_TYPES);
 
     @TempDir
     Path dir;
@@ -70,7 +73,7 @@ class SettlementJobTest {
         write("b.log", "DRIVER_01,T3,POOL,2000", "DRIVER_02,T4,STANDARD,500");
         CountingOpener opener = new CountingOpener();
 
-        SettlementResult r = new SettlementJob(opener).run(logsIn(dir), 4);
+        SettlementResult r = new SettlementJob(opener, PARSER).run(logsIn(dir), 4);
 
         assertEquals(Map.of("DRIVER_01", 800L + 1400L, "DRIVER_02", 700L + 400L), r.driverTotals());
         assertEquals(3000, r.poolFares());
@@ -82,7 +85,7 @@ class SettlementJobTest {
 
     @Test
     void noFilesGiveAnEmptyResult() throws Exception {
-        SettlementResult r = new SettlementJob(new CountingOpener()).run(List.of(), 4);
+        SettlementResult r = new SettlementJob(new CountingOpener(), PARSER).run(List.of(), 4);
         assertEquals(0, r.grandTotal());
         assertEquals(0, r.poolFares());
         assertTrue(r.driverTotals().isEmpty());
@@ -93,7 +96,7 @@ class SettlementJobTest {
     void anEmptyFileContributesNothing() throws Exception {
         write("a.log", "DRIVER_01,T1,STANDARD,1000");
         Files.writeString(dir.resolve("b.log"), "");
-        SettlementResult r = new SettlementJob(new CountingOpener()).run(logsIn(dir), 2);
+        SettlementResult r = new SettlementJob(new CountingOpener(), PARSER).run(logsIn(dir), 2);
         assertEquals(800, r.grandTotal());
     }
 
@@ -105,7 +108,7 @@ class SettlementJobTest {
         Path bad = write("f25.log", "DRIVER_01,T1,STANDARD,1000", "DRIVER_01,T2,STANDARD,1000", "DRIVER_01,T3,DELIVERY,900");
 
         SettlementException e = assertThrows(SettlementException.class,
-                () -> new SettlementJob(new CountingOpener()).run(logsIn(dir), 8));
+                () -> new SettlementJob(new CountingOpener(), PARSER).run(logsIn(dir), 8));
         assertEquals(bad + " line 3: unknown trip type 'DELIVERY'", e.getMessage());
     }
 
@@ -117,7 +120,7 @@ class SettlementJobTest {
         files.add(missing);
 
         SettlementException e = assertThrows(SettlementException.class,
-                () -> new SettlementJob(new CountingOpener()).run(files, 2));
+                () -> new SettlementJob(new CountingOpener(), PARSER).run(files, 2));
         assertTrue(e.getMessage().startsWith("could not read " + missing), e.getMessage());
     }
 
@@ -125,7 +128,7 @@ class SettlementJobTest {
     void everyReaderIsClosedAfterSuccess() throws Exception {
         for (int i = 0; i < 40; i++) write(String.format("f%02d.log", i), "DRIVER_01,T" + i + ",POOL,1000");
         CountingOpener opener = new CountingOpener();
-        new SettlementJob(opener).run(logsIn(dir), 8);
+        new SettlementJob(opener, PARSER).run(logsIn(dir), 8);
         assertEquals(40, opener.opened.get());
         assertEquals(40, opener.closed.get());
     }
@@ -144,7 +147,7 @@ class SettlementJobTest {
         }
         for (int attempt = 0; attempt < 20; attempt++) {
             CountingOpener opener = new CountingOpener();
-            assertThrows(SettlementException.class, () -> new SettlementJob(opener).run(logsIn(dir), 16));
+            assertThrows(SettlementException.class, () -> new SettlementJob(opener, PARSER).run(logsIn(dir), 16));
             assertEquals(opener.opened.get(), opener.closed.get(),
                     "attempt " + attempt + ": a reader was still open when run() returned");
         }
@@ -165,7 +168,7 @@ class SettlementJobTest {
             }
             return Files.newBufferedReader(f);
         };
-        SettlementJob job = new SettlementJob(hangsOnB, new TripLogParser(), new SettlementPolicy(),
+        SettlementJob job = new SettlementJob(hangsOnB, PARSER,
                 Duration.ofMillis(300));
 
         SettlementException e = assertThrows(SettlementException.class, () -> job.run(logsIn(dir), 2));
@@ -208,7 +211,7 @@ class SettlementJobTest {
         for (int threads : new int[] {1, 2, 8, 32, 64}) {
             for (int run = 0; run < 10; run++) {
                 CountingOpener opener = new CountingOpener();
-                SettlementResult r = new SettlementJob(opener).run(files, threads);
+                SettlementResult r = new SettlementJob(opener, PARSER).run(files, threads);
                 String where = threads + " threads, run " + run;
                 assertEquals(expectedTotals, r.driverTotals(), where);
                 assertEquals(expectedPoolFares, r.poolFares(), where);
@@ -224,7 +227,7 @@ class SettlementJobTest {
     @Test
     void sampleDataMatchesExpectedTotals() throws Exception {
         String[] expected = Files.readString(Path.of("data", "EXPECTED.txt")).trim().split(",");
-        SettlementResult r = new SettlementJob(new CountingOpener()).run(logsIn(Path.of("data")), 16);
+        SettlementResult r = new SettlementJob(new CountingOpener(), PARSER).run(logsIn(Path.of("data")), 16);
         assertEquals(Long.parseLong(expected[0]), r.grandTotal());
         assertEquals(Long.parseLong(expected[1]), r.poolFares());
         assertEquals(Integer.parseInt(expected[2]), r.poolNotes().size());

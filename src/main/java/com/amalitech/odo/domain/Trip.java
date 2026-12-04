@@ -1,34 +1,20 @@
 package com.amalitech.odo.domain;
 
 /**
- * One trip from a day's log.
+ * One trip from a day's log. What kind of trip it is, and so how it is settled, is its
+ * {@link TripType}. The record refuses to exist in an invalid state, whoever constructs it.
  *
- * <p>This interface is <b>sealed</b>: the compiler knows the complete list of trip kinds. Any
- * {@code switch} over a {@code Trip} that has no {@code default} branch stops compiling as soon as
- * a new kind is added to {@code permits} and the switch does not handle it. That is how a new trip
- * type (deliveries are next) cannot be silently left out of settlement.
- *
- * <p>To add a trip type:
- * <ol>
- *   <li>create a record in this package that implements {@code Trip};</li>
- *   <li>add it to the {@code permits} clause below;</li>
- *   <li>fix every compile error that follows (the settlement policy);</li>
- *   <li>register its type code in {@code TripLogParser}; {@code TripLogParserTest} fails until you do.</li>
- * </ol>
+ * @param driverId    the driver who made the trip; never empty
+ * @param tripId      the trip's ID; never empty
+ * @param type        the kind of trip; never null
+ * @param farePesewas the fare the rider paid, in pesewas; never negative
  */
-public sealed interface Trip permits StandardTrip, PoolTrip {
+public record Trip(String driverId, String tripId, TripType type, long farePesewas) {
 
-    String driverId();
-
-    String tripId();
-
-    /** The fare the rider paid, in pesewas. Never negative. */
-    long farePesewas();
-
-    /** Invariants shared by every trip kind; called from each record's constructor. */
-    static void requireValid(String driverId, String tripId, long farePesewas) {
+    public Trip {
         if (driverId == null || driverId.isEmpty()) throw new IllegalArgumentException("empty driver id");
         if (tripId == null || tripId.isEmpty()) throw new IllegalArgumentException("empty trip id");
+        if (type == null) throw new IllegalArgumentException("no trip type");
         if (farePesewas < 0) throw new IllegalArgumentException("negative fare " + farePesewas);
     }
 }

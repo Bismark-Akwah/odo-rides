@@ -13,6 +13,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
+import com.amalitech.odo.app.CommandLine;
+import com.amalitech.odo.parsing.TripLogParser;
 import com.amalitech.odo.reconciliation.ReconciliationReport.Check;
 import com.amalitech.odo.settlement.SettlementJob;
 import com.amalitech.odo.settlement.SettlementResult;
@@ -97,7 +99,7 @@ class ReconciliationTest {
         try (Stream<Path> s = Files.list(Path.of("data"))) {
             files = s.filter(p -> p.toString().endsWith(".log")).sorted().toList();
         }
-        SettlementResult r = new SettlementJob(Files::newBufferedReader).run(files, 16);
+        SettlementResult r = new SettlementJob(Files::newBufferedReader, new TripLogParser(CommandLine.TRIP_TYPES)).run(files, 16);
         ReconciliationReport report = Reconciliation.check(r);
         assertTrue(report.passed(), () -> report.checks().toString());
         assertEquals(150, r.stats().filesSettled());

@@ -47,17 +47,15 @@ public final class SettlementJob {
 
     private final LogOpener opener;
     private final TripLogParser parser;
-    private final SettlementPolicy policy;
     private final Duration timeout;
 
-    public SettlementJob(LogOpener opener) {
-        this(opener, new TripLogParser(), new SettlementPolicy(), DEFAULT_TIMEOUT);
+    public SettlementJob(LogOpener opener, TripLogParser parser) {
+        this(opener, parser, DEFAULT_TIMEOUT);
     }
 
-    public SettlementJob(LogOpener opener, TripLogParser parser, SettlementPolicy policy, Duration timeout) {
+    public SettlementJob(LogOpener opener, TripLogParser parser, Duration timeout) {
         this.opener = Objects.requireNonNull(opener, "opener");
         this.parser = Objects.requireNonNull(parser, "parser");
-        this.policy = Objects.requireNonNull(policy, "policy");
         this.timeout = Objects.requireNonNull(timeout, "timeout");
     }
 
@@ -117,7 +115,7 @@ public final class SettlementJob {
                 tally.lineRead();                     // counted before parsing, for reconciliation
                 Trip trip = parser.parse(line, f, lineNo);
                 try {
-                    tally.add(policy.settle(trip));
+                    tally.add(TripSettlement.of(trip, trip.type().settle(trip)));   // the trip's own rule
                 } catch (ArithmeticException e) {
                     throw new MalformedRecordException(f, lineNo, "amount overflows: fare " + trip.farePesewas());
                 }

@@ -7,6 +7,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 
+import com.amalitech.odo.domain.TripTypeRegistry;
+import com.amalitech.odo.parsing.TripLogParser;
 import com.amalitech.odo.reconciliation.Reconciliation;
 import com.amalitech.odo.reconciliation.ReconciliationReport;
 import com.amalitech.odo.reconciliation.ReconciliationReport.Check;
@@ -26,13 +28,16 @@ public final class DailySettlement {
     public static final int RUN_THREADS = 8;
 
     private final TripLogDirectory logs;
+    private final TripTypeRegistry tripTypes;
     private final Path summaryFile;
     private final PrintStream out;
     private final PrintStream err;
     private final Clock clock;
 
-    public DailySettlement(TripLogDirectory logs, Path summaryFile, PrintStream out, PrintStream err, Clock clock) {
+    public DailySettlement(TripLogDirectory logs, TripTypeRegistry tripTypes, Path summaryFile,
+                           PrintStream out, PrintStream err, Clock clock) {
         this.logs = Objects.requireNonNull(logs, "logs");
+        this.tripTypes = Objects.requireNonNull(tripTypes, "tripTypes");
         this.summaryFile = Objects.requireNonNull(summaryFile, "summaryFile");
         this.out = Objects.requireNonNull(out, "out");
         this.err = Objects.requireNonNull(err, "err");
@@ -47,7 +52,7 @@ public final class DailySettlement {
         } catch (IOException e) {
             throw new SettlementException("cannot list trip logs in " + logs.path() + ": " + e, e);
         }
-        return new SettlementJob(logs::open).run(files, threads);
+        return new SettlementJob(logs::open, new TripLogParser(tripTypes)).run(files, threads);
     }
 
     /**

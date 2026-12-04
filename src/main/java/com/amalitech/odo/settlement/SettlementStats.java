@@ -13,7 +13,7 @@ import java.util.TreeMap;
  * @param filesListed            files the run was asked to settle
  * @param filesSettled           files read to the end and counted
  * @param linesRead              lines read from the logs (counted before parsing)
- * @param tripsSettled           trips that went through the settlement policy
+ * @param tripsSettled           trips settled by their trip type's rule
  * @param grossFares             sum of every fare, in pesewas
  * @param totalDriverPay         sum of every driver share, accumulated per trip (not from the per-driver map)
  * @param byType                 trips, fares and driver pay per trip-type label

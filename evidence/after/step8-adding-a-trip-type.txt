@@ -1,0 +1,105 @@
+Adding a trip type by extension: evidence
+# 2026-12-04T23:49:39Z  base e8d9017 + trip type strategies, uncommitted
+# Done in a throwaway copy; nothing here is committed as production code.
+# The 85% delivery share is a placeholder: the real rule is still a business decision.
+
+================================================================
+1. A developer adds deliveries: one new class, one line in the list of trip types
+================================================================
+$ diff -ruN <before>/src/main <after>/src/main   (paths shortened)
+diff -ruN src/main/java/com/amalitech/odo/app/CommandLine.java src/main/java/com/amalitech/odo/app/CommandLine.java
+--- src/main/java/com/amalitech/odo/app/CommandLine.java	2026-12-04 23:45:10.493442200 +0000
++++ src/main/java/com/amalitech/odo/app/CommandLine.java	2026-12-04 23:49:40.067206500 +0000
+@@ -9,6 +9,7 @@
+ import com.amalitech.odo.harness.SampleDataGenerator;
+ import com.amalitech.odo.harness.StressHarness;
+ import com.amalitech.odo.settlement.SettlementException;
++import com.amalitech.odo.triptypes.DeliveryTripType;
+ import com.amalitech.odo.triptypes.PoolTripType;
+ import com.amalitech.odo.triptypes.StandardTripType;
+ 
+@@ -32,7 +33,8 @@
+      */
+     public static final TripTypeRegistry TRIP_TYPES = TripTypeRegistry.of(
+             new StandardTripType(),
+-            new PoolTripType());
++            new PoolTripType(),
++            new DeliveryTripType());
+ 
+     private final Path dataDir;
+     private final Path summaryFile;
+diff -ruN src/main/java/com/amalitech/odo/triptypes/DeliveryTripType.java src/main/java/com/amalitech/odo/triptypes/DeliveryTripType.java
+--- src/main/java/com/amalitech/odo/triptypes/DeliveryTripType.java	1970-01-01 00:00:00.000000000 +0000
++++ src/main/java/com/amalitech/odo/triptypes/DeliveryTripType.java	2026-12-04 23:49:39.946925300 +0000
+@@ -0,0 +1,19 @@
++package com.amalitech.odo.triptypes;
++
++import com.amalitech.odo.domain.Trip;
++import com.amalitech.odo.domain.TripShare;
++import com.amalitech.odo.domain.TripType;
++
++/** A delivery: placeholder rule, the driver keeps 85%. */
++public record DeliveryTripType() implements TripType {
++
++    @Override
++    public String code() {
++        return "DELIVERY";
++    }
++
++    @Override
++    public TripShare settle(Trip trip) {
++        return TripShare.driverOnly(TripType.percentOf(trip.farePesewas(), 85));
++    }
++}
+
+Files changed: 2  (TripLogParser, SettlementJob, FileTally, Reconciliation, ReportPrinter, StandardTripType, PoolTripType: untouched)
+
+================================================================
+2. It compiles, and a day with a DELIVERY row now settles
+================================================================
+compile: OK
+$ (data with one extra row: DRIVER_01,TX-DELIVERY,DELIVERY,1000)  java ... BatchTally run
+Earnings per driver (pesewas):
+  DRIVER_01: 2604725
+  DRIVER_02: 2803056
+  DRIVER_03: 2679341
+  DRIVER_04: 2558225
+  DRIVER_05: 2557303
+  DRIVER_06: 2698367
+  DRIVER_07: 2757141
+  DRIVER_08: 2688590
+  DRIVER_09: 2898213
+  DRIVER_10: 2478303
+  DRIVER_11: 2619945
+  DRIVER_12: 2618707
+Pool fares collected: 2916834 (662 pool trips)
+Total paid to drivers: 31961916
+# exit code: 0
+DRIVER_01 is 850 higher than the normal 2603875 (85% of 1000); total paid 31961066 + 850 = 31961916.
+$ grep -iA4 'by type' settlement-summary.txt   (excerpt), then count the [OK] checks
+Trips by type             trips      fares (pesewas)   driver pay (pesewas)
+  DELIVERY                    1                 1000                    850
+  POOL                      662              2916834                2041477
+  STANDARD                 8338             37403700               29919589
+  TOTAL                    9001             40321534               31961916
+--
+  [OK]   trips, fares and driver pay by type add up to the totals (by type: 9001 trips, 40321534 fares, 31961916 driver pay; totals: 9001 trips, 40321534 fares, 31961916 driver pay)
+  [OK]   no trip pays the driver more than its fare, or less than zero (0 trips out of range)
+checks passed: 5 of 5
+
+================================================================
+3. Mistake: the new type has no settlement rule -> does not compile
+================================================================
+src\main\java\com\amalitech\odo\triptypes\DeliveryTripType.java:8: error: DeliveryTripType is not abstract and does not override abstract method settle(Trip) in TripType
+public record DeliveryTripType() implements TripType {
+       ^
+1 error
+# javac exit code: 1
+
+================================================================
+4. Mistake: two types registered with the same code -> refused at startup, nothing settled
+================================================================
+Exception in thread "main" java.lang.ExceptionInInitializerError
+Caused by: java.lang.IllegalArgumentException: trip type code 'DELIVERY' is registered twice: DeliveryTripType[] and DeliveryTripType[]
+# exit code: 1
+(no settlement-summary.txt written, no report printed)

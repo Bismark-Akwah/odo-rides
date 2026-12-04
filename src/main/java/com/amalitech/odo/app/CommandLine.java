@@ -5,9 +5,12 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
 
+import com.amalitech.odo.domain.TripTypeRegistry;
 import com.amalitech.odo.harness.SampleDataGenerator;
 import com.amalitech.odo.harness.StressHarness;
 import com.amalitech.odo.settlement.SettlementException;
+import com.amalitech.odo.triptypes.PoolTripType;
+import com.amalitech.odo.triptypes.StandardTripType;
 
 /**
  * Reads the command line and runs one command, wiring the application together:
@@ -22,6 +25,14 @@ public final class CommandLine {
 
     /** Status returned when a settlement is aborted. */
     public static final int ABORTED = 1;
+
+    /**
+     * Every trip type Odo settles. To add one (deliveries are next), write its
+     * {@link com.amalitech.odo.domain.TripType} and add it to this list; nothing else changes.
+     */
+    public static final TripTypeRegistry TRIP_TYPES = TripTypeRegistry.of(
+            new StandardTripType(),
+            new PoolTripType());
 
     private final Path dataDir;
     private final Path summaryFile;
@@ -44,7 +55,7 @@ public final class CommandLine {
     public int run(String[] args) throws Exception {
         String cmd = args.length > 0 ? args[0] : "run";
         TripLogDirectory logs = new TripLogDirectory(dataDir);
-        DailySettlement settlement = new DailySettlement(logs, summaryFile, out, err, clock);
+        DailySettlement settlement = new DailySettlement(logs, TRIP_TYPES, summaryFile, out, err, clock);
         switch (cmd) {
             case "generate" -> new SampleDataGenerator(dataDir, out).generate();
             case "stress" -> new StressHarness(logs, settlement, out).stress(
