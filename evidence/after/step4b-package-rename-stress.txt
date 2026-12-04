@@ -1,0 +1,21 @@
+================================================================
+$ java -cp target/classes BatchTally stress 
+# 2026-12-04T17:57:01Z  base 342bea7 + package rename to com.amalitech.odo, uncommitted
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0
+
+================================================================
+$ java -cp target/classes BatchTally stress 200 4
+# 2026-12-04T17:57:03Z  base 342bea7 + package rename to com.amalitech.odo, uncommitted
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0
+
+================================================================
+$ java -cp target/classes BatchTally stress 200 32
+# 2026-12-04T17:57:06Z  base 342bea7 + package rename to com.amalitech.odo, uncommitted
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0
+

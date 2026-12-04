@@ -1,4 +1,4 @@
-package odo.parsing;
+package com.amalitech.odo.parsing;
 
 import java.nio.file.Path;
 

@@ -1,8 +1,8 @@
-package odo.settlement;
+package com.amalitech.odo.settlement;
 
-import odo.domain.PoolTrip;
-import odo.domain.StandardTrip;
-import odo.domain.Trip;
+import com.amalitech.odo.domain.PoolTrip;
+import com.amalitech.odo.domain.StandardTrip;
+import com.amalitech.odo.domain.Trip;
 
 /**
  * The settlement rules: how much of each kind of trip the driver keeps, and what each kind adds

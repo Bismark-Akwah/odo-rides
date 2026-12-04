@@ -1,4 +1,4 @@
-package odo.settlement;
+package com.amalitech.odo.settlement;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -14,9 +14,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import odo.domain.Trip;
-import odo.parsing.MalformedRecordException;
-import odo.parsing.TripLogParser;
+import com.amalitech.odo.domain.Trip;
+import com.amalitech.odo.parsing.MalformedRecordException;
+import com.amalitech.odo.parsing.TripLogParser;
 
 /**
  * Settles a day's trip logs: every file is read and tallied in parallel, then the per-file

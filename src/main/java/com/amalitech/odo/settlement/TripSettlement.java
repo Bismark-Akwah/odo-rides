@@ -1,4 +1,4 @@
-package odo.settlement;
+package com.amalitech.odo.settlement;
 
 import java.util.Objects;
 import java.util.Optional;

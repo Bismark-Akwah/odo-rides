@@ -1,12 +1,12 @@
-package odo.parsing;
+package com.amalitech.odo.parsing;
 
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
 
-import odo.domain.PoolTrip;
-import odo.domain.StandardTrip;
-import odo.domain.Trip;
+import com.amalitech.odo.domain.PoolTrip;
+import com.amalitech.odo.domain.StandardTrip;
+import com.amalitech.odo.domain.Trip;
 
 /**
  * Turns one log line, {@code DRIVER,TRIP_ID,TYPE,FARE}, into a {@link Trip}, or rejects it.

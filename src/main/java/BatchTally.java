@@ -3,15 +3,16 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import odo.report.ReportPrinter;
-import odo.settlement.SettlementException;
-import odo.settlement.SettlementJob;
-import odo.settlement.SettlementResult;
+import com.amalitech.odo.report.ReportPrinter;
+import com.amalitech.odo.settlement.SettlementException;
+import com.amalitech.odo.settlement.SettlementJob;
+import com.amalitech.odo.settlement.SettlementResult;
 
 // Odo Rides: daily driver settlement.
 // Reads the day's trip logs, split across many files, and totals what each driver
-// earned, in pesewas. The settlement rules live in odo.settlement.SettlementPolicy,
-// the parallel run in odo.settlement.SettlementJob, the report in odo.report.ReportPrinter.
+// earned, in pesewas. Under com.amalitech.odo: the settlement rules live in
+// settlement.SettlementPolicy, the parallel run in settlement.SettlementJob, and the
+// report in report.ReportPrinter.
 // This class is the command-line entry point and keeps the provided stress harness and
 // data generator unchanged, so results before and after the fixes are measured the same way.
 public class BatchTally {

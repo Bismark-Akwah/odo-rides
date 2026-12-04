@@ -1,4 +1,4 @@
-package odo.settlement;
+package com.amalitech.odo.settlement;
 
 /**
  * A settlement run that could not be completed correctly. Checked, so no caller can ignore it:

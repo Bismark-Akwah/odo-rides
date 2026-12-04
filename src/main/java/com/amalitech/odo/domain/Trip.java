@@ -1,4 +1,4 @@
-package odo.domain;
+package com.amalitech.odo.domain;
 
 /**
  * One trip from a day's log.

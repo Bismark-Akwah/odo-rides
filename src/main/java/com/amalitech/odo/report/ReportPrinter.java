@@ -1,8 +1,8 @@
-package odo.report;
+package com.amalitech.odo.report;
 
 import java.io.PrintStream;
 
-import odo.settlement.SettlementResult;
+import com.amalitech.odo.settlement.SettlementResult;
 
 /**
  * Prints the settlement report in exactly the format the original program used. Finance reads
