@@ -1,0 +1,67 @@
+# JUnit suite AFTER the worker-shutdown fix (base 4d3e556 + fix + tests). Run 5 times, same as before the fix.
+
+================================================================
+ATTEMPT 1
+$ mvn -B test
+# 2026-12-04T18:01:02Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.106 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.256 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in com.amalitech.odo.settlement.FileTallyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.432 s -- in com.amalitech.odo.settlement.SettlementJobTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+================================================================
+ATTEMPT 2
+$ mvn -B test
+# 2026-12-04T18:01:19Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.116 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.295 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.081 s -- in com.amalitech.odo.settlement.FileTallyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.744 s -- in com.amalitech.odo.settlement.SettlementJobTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.050 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+================================================================
+ATTEMPT 3
+$ mvn -B test
+# 2026-12-04T18:01:34Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.093 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.222 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.053 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.071 s -- in com.amalitech.odo.settlement.FileTallyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.466 s -- in com.amalitech.odo.settlement.SettlementJobTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+================================================================
+ATTEMPT 4
+$ mvn -B test
+# 2026-12-04T18:01:47Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.097 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.245 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.088 s -- in com.amalitech.odo.settlement.FileTallyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.280 s -- in com.amalitech.odo.settlement.SettlementJobTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+================================================================
+ATTEMPT 5
+$ mvn -B test
+# 2026-12-04T18:02:01Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.095 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.303 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.072 s -- in com.amalitech.odo.settlement.FileTallyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.414 s -- in com.amalitech.odo.settlement.SettlementJobTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+

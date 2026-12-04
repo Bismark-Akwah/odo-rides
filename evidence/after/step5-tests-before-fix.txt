@@ -1,0 +1,78 @@
+# JUnit suite run against the code BEFORE the worker-shutdown fix (base 4d3e556 + new tests).
+# The failure is timing-dependent, so the suite is run up to 5 times; every attempt is recorded.
+
+================================================================
+ATTEMPT 1
+$ mvn -B test
+# 2026-12-04T17:58:24Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.172 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in com.amalitech.odo.settlement.FileTallyTest
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 3.936 s <<< FAILURE! -- in com.amalitech.odo.settlement.SettlementJobTest
+[ERROR] com.amalitech.odo.settlement.SettlementJobTest.everyReaderIsClosedAfterAFailureToo -- Time elapsed: 0.484 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: attempt 1: a reader was still open when run() returned ==> expected: <14> but was: <12>
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[ERROR] Tests run: 45, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+
+================================================================
+ATTEMPT 2
+$ mvn -B test
+# 2026-12-04T17:58:33Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.095 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.236 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in com.amalitech.odo.settlement.FileTallyTest
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 6.767 s <<< FAILURE! -- in com.amalitech.odo.settlement.SettlementJobTest
+[ERROR] com.amalitech.odo.settlement.SettlementJobTest.everyReaderIsClosedAfterAFailureToo -- Time elapsed: 0.876 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: attempt 0: a reader was still open when run() returned ==> expected: <5> but was: <1>
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[ERROR] Tests run: 45, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+
+================================================================
+ATTEMPT 3
+$ mvn -B test
+# 2026-12-04T17:58:48Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.130 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.278 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.046 s -- in com.amalitech.odo.settlement.FileTallyTest
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 5.275 s <<< FAILURE! -- in com.amalitech.odo.settlement.SettlementJobTest
+[ERROR] com.amalitech.odo.settlement.SettlementJobTest.everyReaderIsClosedAfterAFailureToo -- Time elapsed: 0.515 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: attempt 0: a reader was still open when run() returned ==> expected: <5> but was: <1>
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[ERROR] Tests run: 45, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+
+================================================================
+ATTEMPT 4
+$ mvn -B test
+# 2026-12-04T17:59:02Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.096 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.302 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.090 s -- in com.amalitech.odo.settlement.FileTallyTest
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 4.932 s <<< FAILURE! -- in com.amalitech.odo.settlement.SettlementJobTest
+[ERROR] com.amalitech.odo.settlement.SettlementJobTest.everyReaderIsClosedAfterAFailureToo -- Time elapsed: 0.672 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: attempt 0: a reader was still open when run() returned ==> expected: <4> but was: <1>
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[ERROR] Tests run: 45, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+
+================================================================
+ATTEMPT 5
+$ mvn -B test
+# 2026-12-04T17:59:15Z
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.109 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.221 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in com.amalitech.odo.settlement.FileTallyTest
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 9.686 s <<< FAILURE! -- in com.amalitech.odo.settlement.SettlementJobTest
+[ERROR] com.amalitech.odo.settlement.SettlementJobTest.everyReaderIsClosedAfterAFailureToo -- Time elapsed: 0.568 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: attempt 0: a reader was still open when run() returned ==> expected: <8> but was: <2>
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[ERROR] Tests run: 45, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+
