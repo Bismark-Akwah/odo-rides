@@ -1,0 +1,73 @@
+# Step 3 failure cases. Each case runs 'BatchTally run' in a scratch copy of data/ with one defect injected.
+# 2026-12-04T17:34:11Z  base b28b296 + step 3 (final), uncommitted. The repository's data/ is not modified.
+
+================================================================
+CASE: unknown-type
+injected: sed -i '17s/STANDARD/DELIVERY/' data/trips_042_h17.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_042_h17.log line 17: unknown trip type 'DELIVERY'
+# exit code: 1
+
+================================================================
+CASE: non-numeric-fare
+injected: sed -i '5s/,[0-9]*$/,45.50/' data/trips_007_h12.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_007_h12.log line 5: fare is not a whole number of pesewas: '45.50'
+# exit code: 1
+
+================================================================
+CASE: short-line
+injected: sed -i '9s/.*/DRIVER_03,T099-09,STANDARD/' data/trips_099_h14.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_099_h14.log line 9: expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found 3: 'DRIVER_03,T099-09,STANDARD'
+# exit code: 1
+
+================================================================
+CASE: extra-field
+injected: sed -i '3s/$/,EXTRA/' data/trips_120_h20.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_120_h20.log line 3: expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found 5: 'DRIVER_11,T120-03,STANDARD,6099,EXTRA'
+# exit code: 1
+
+================================================================
+CASE: negative-fare
+injected: sed -i '12s/,[0-9]*$/,-4000/' data/trips_063_h08.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_063_h08.log line 12: negative fare -4000
+# exit code: 1
+
+================================================================
+CASE: blank-line
+injected: sed -i '30s/^/\n/' data/trips_150_h20.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_150_h20.log line 30: blank line
+# exit code: 1
+
+================================================================
+CASE: empty-driver
+injected: sed -i '2s/^DRIVER_[0-9]*//' data/trips_001_h06.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_001_h06.log line 2: empty driver id
+# exit code: 1
+
+================================================================
+CASE: lowercase-type
+injected: sed -i '20s/STANDARD/Standard/' data/trips_080_h10.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_080_h10.log line 20: unknown trip type 'Standard'
+# exit code: 1
+
+================================================================
+CASE: unreadable-file
+injected: mkdir data/trips_151_h06.log
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: could not read data\trips_151_h06.log: data\trips_151_h06.log (Access is denied)
+# exit code: 1
+
+================================================================
+CASE: missing-data-dir
+injected: rm -rf data
+$ java -cp target/classes BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: cannot list trip logs in data: java.nio.file.NoSuchFileException: data
+# exit code: 1
+
