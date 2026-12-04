@@ -27,8 +27,6 @@ The full evidence and numbers are in [docs/TESTING_AND_EVIDENCE.md](docs/TESTING
 | [DIAGNOSIS.md](DIAGNOSIS.md) | The original defects: root cause, why they were intermittent, business risk, ranking. Written and committed before any code change, and kept as a historical record. |
 | [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md) | How each defect was fixed and why, alternatives rejected, how a new trip type (deliveries) is added safely, and the improvement |
 | [docs/TESTING_AND_EVIDENCE.md](docs/TESTING_AND_EVIDENCE.md) | Before/after stress results, tests, failure cases, what the evidence proves and what it does not |
-| [docs/JAVA_CONCEPTS.md](docs/JAVA_CONCEPTS.md) | The Java concepts used, explained against this code |
-| [docs/LIVE_REVIEW_GUIDE.md](docs/LIVE_REVIEW_GUIDE.md) | A walkthrough for the live review, with likely questions |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | What the brief states, what was decided where it is silent, and open business questions |
 
 ## Technology
