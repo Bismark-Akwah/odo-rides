@@ -1,0 +1,27 @@
+$ java -cp target/classes;<probe> HashMapProbe 500 16
+# 2026-12-04T16:44:07Z  against unmodified BatchTally at commit 6d9b3ef
+reference per-driver totals (1 thread): {DRIVER_01=2603875, DRIVER_02=2803056, DRIVER_03=2679341, DRIVER_04=2558225, DRIVER_05=2557303, DRIVER_06=2698367, DRIVER_07=2757141, DRIVER_08=2688590, DRIVER_09=2898213, DRIVER_10=2478303, DRIVER_11=2619945, DRIVER_12=2618707}
+run 3 (no crash): size()=21, iterated=14, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_07, DRIVER_08, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 28 (no crash): size()=16, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 32 (no crash): size()=13, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 36 (no crash): size()=16, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+--- 500 runs x 16 threads; crash-free runs: 446; crash-free but wrong: 446; crash-free with a driver below half its earnings: 0; size()/entry-count anomalies: 70
+
+$ java -cp target/classes;<probe> HashMapProbe 500 4
+# 2026-12-04T16:44:28Z  against unmodified BatchTally at commit 6d9b3ef
+reference per-driver totals (1 thread): {DRIVER_01=2603875, DRIVER_02=2803056, DRIVER_03=2679341, DRIVER_04=2558225, DRIVER_05=2557303, DRIVER_06=2698367, DRIVER_07=2757141, DRIVER_08=2688590, DRIVER_09=2898213, DRIVER_10=2478303, DRIVER_11=2619945, DRIVER_12=2618707}
+run 5 (no crash): size()=16, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 9 (no crash): size()=17, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 17 (no crash): size()=13, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 20 (no crash): size()=26, iterated=15, keys=[DRIVER_01, DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12, DRIVER_12]
+--- 500 runs x 4 threads; crash-free runs: 440; crash-free but wrong: 440; crash-free with a driver below half its earnings: 0; size()/entry-count anomalies: 137
+
+$ java -cp target/classes;<probe> HashMapProbe 3000 16
+# 2026-12-04T16:45:03Z  against unmodified BatchTally at commit 6d9b3ef
+reference per-driver totals (1 thread): {DRIVER_01=2603875, DRIVER_02=2803056, DRIVER_03=2679341, DRIVER_04=2558225, DRIVER_05=2557303, DRIVER_06=2698367, DRIVER_07=2757141, DRIVER_08=2688590, DRIVER_09=2898213, DRIVER_10=2478303, DRIVER_11=2619945, DRIVER_12=2618707}
+run 2 (no crash): size()=28, iterated=15, keys=[DRIVER_01, DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12, DRIVER_12]
+run 9 (no crash): size()=15, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 18 (no crash): size()=16, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+run 24 (no crash): size()=17, iterated=12, keys=[DRIVER_01, DRIVER_02, DRIVER_03, DRIVER_04, DRIVER_05, DRIVER_06, DRIVER_07, DRIVER_08, DRIVER_09, DRIVER_10, DRIVER_11, DRIVER_12]
+--- 3000 runs x 16 threads; crash-free runs: 2706; crash-free but wrong: 2706; crash-free with a driver below half its earnings: 0; size()/entry-count anomalies: 286
+
