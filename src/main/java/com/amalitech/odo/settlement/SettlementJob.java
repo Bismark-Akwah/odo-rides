@@ -90,7 +90,7 @@ public final class SettlementJob {
             pool.shutdownNow();     // on failure, cancel what's left (on success, all tasks are done)
             awaitWorkers(pool);     // never return while a worker could still hold a file open
         }
-        return merged.toResult();
+        return merged.toResult(files.size());
     }
 
     /**
@@ -114,6 +114,7 @@ public final class SettlementJob {
             int lineNo = 0;
             while ((line = r.readLine()) != null) {
                 lineNo++;
+                tally.lineRead();                     // counted before parsing, for reconciliation
                 Trip trip = parser.parse(line, f, lineNo);
                 try {
                     tally.add(policy.settle(trip));
@@ -122,6 +123,7 @@ public final class SettlementJob {
                 }
             }
         }
+        tally.fileSettled();
         return tally;
     }
 

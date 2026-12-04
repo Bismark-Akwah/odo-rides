@@ -20,7 +20,8 @@ Plain Java, no external dependencies. You need JDK 21. Sample data is already in
 mvn -q compile
 javac --release 21 -d target/classes $(find src/main/java -name '*.java')
 
-# run the job once and print the driver earnings
+# run the job once and print the driver earnings; also writes settlement-summary.txt
+# (control totals and reconciliation checks for finance; SETTLED or ABORTED)
 java -cp target/classes com.amalitech.odo.BatchTally run
 
 # reproduce the failures: runs the job many times and compares each result

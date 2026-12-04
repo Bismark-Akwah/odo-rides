@@ -1,0 +1,37 @@
+$ cat settlement-summary.txt   # written by the run above
+Odo Rides settlement summary
+Status:    SETTLED
+Generated: 2026-12-04T18:14:25Z
+Input:     data (150 files listed, 150 settled, 9000 lines read)
+
+Trips by type             trips      fares (pesewas)   driver pay (pesewas)
+  POOL                      662              2916834                2041477
+  STANDARD                 8338             37403700               29919589
+  TOTAL                    9000             40320534               31961066
+
+Control totals (pesewas)
+  Gross fares collected                  40320534
+  Paid to drivers                        31961066
+  Retained by Odo                         8359468
+  Pool fares collected                    2916834
+
+Drivers                   trips   earnings (pesewas)
+  DRIVER_01                 730              2603875
+  DRIVER_02                 786              2803056
+  DRIVER_03                 758              2679341
+  DRIVER_04                 715              2558225
+  DRIVER_05                 731              2557303
+  DRIVER_06                 752              2698367
+  DRIVER_07                 783              2757141
+  DRIVER_08                 754              2688590
+  DRIVER_09                 802              2898213
+  DRIVER_10                 701              2478303
+  DRIVER_11                 745              2619945
+  DRIVER_12                 743              2618707
+
+Checks
+  [OK]   every listed file was settled (150 of 150)
+  [OK]   every line read became exactly one settled trip (9000 trips from 9000 lines)
+  [OK]   trips, fares and driver pay by type add up to the totals (by type: 9000 trips, 40320534 fares, 31961066 driver pay; totals: 9000 trips, 40320534 fares, 31961066 driver pay)
+  [OK]   no trip pays the driver more than its fare, or less than zero (0 trips out of range)
+  [OK]   driver earnings add up to the total paid to drivers (per-driver earnings 31961066, paid trip by trip 31961066; per-driver trips 9000 of 9000)

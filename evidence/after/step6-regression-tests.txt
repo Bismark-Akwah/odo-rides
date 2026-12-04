@@ -1,0 +1,12 @@
+$ mvn -B test
+# 2026-12-04T18:16:52Z  base 9d7b7ce + reconciliation summary, uncommitted
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.100 s -- in com.amalitech.odo.domain.TripTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.278 s -- in com.amalitech.odo.parsing.TripLogParserTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.362 s -- in com.amalitech.odo.reconciliation.ReconciliationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.259 s -- in com.amalitech.odo.reconciliation.SummaryWriterTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.amalitech.odo.report.ReportPrinterTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.076 s -- in com.amalitech.odo.settlement.FileTallyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.845 s -- in com.amalitech.odo.settlement.SettlementJobTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in com.amalitech.odo.settlement.SettlementPolicyTest
+[INFO] Tests run: 59, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

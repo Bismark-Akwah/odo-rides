@@ -18,7 +18,7 @@ class SettlementPolicyTest {
     @Test
     void standardTripPaysDriverEightyPercentAndNothingToPool() {
         TripSettlement s = policy.settle(new StandardTrip("DRIVER_01", "T1", 1000));
-        assertEquals(new TripSettlement("DRIVER_01", 800, 0, Optional.empty()), s);
+        assertEquals(new TripSettlement("DRIVER_01", "T1", "STANDARD", 1000, 800, 0, Optional.empty()), s);
     }
 
     @Test

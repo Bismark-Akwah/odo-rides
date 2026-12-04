@@ -1,0 +1,154 @@
+# Step 6 failure cases (same injections as steps 3 and 4). Each runs 'run' in a scratch copy of data/.
+# Each scratch folder starts with a stale summary saying 'Status: SETTLED' (yesterday's), to show it is replaced.
+# 2026-12-04T18:15:29Z  base 9d7b7ce + reconciliation summary, uncommitted. The repository's data/ is not modified.
+
+================================================================
+CASE: unknown-type
+injected: sed -i '17s/STANDARD/DELIVERY/' data/trips_042_h17.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_042_h17.log line 17: unknown trip type 'DELIVERY'
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:30Z
+Input:     data
+Reason:    data\trips_042_h17.log line 17: unknown trip type 'DELIVERY'
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: non-numeric-fare
+injected: sed -i '5s/,[0-9]*$/,45.50/' data/trips_007_h12.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_007_h12.log line 5: fare is not a whole number of pesewas: '45.50'
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:31Z
+Input:     data
+Reason:    data\trips_007_h12.log line 5: fare is not a whole number of pesewas: '45.50'
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: short-line
+injected: sed -i '9s/.*/DRIVER_03,T099-09,STANDARD/' data/trips_099_h14.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_099_h14.log line 9: expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found 3: 'DRIVER_03,T099-09,STANDARD'
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:32Z
+Input:     data
+Reason:    data\trips_099_h14.log line 9: expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found 3: 'DRIVER_03,T099-09,STANDARD'
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: extra-field
+injected: sed -i '3s/$/,EXTRA/' data/trips_120_h20.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_120_h20.log line 3: expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found 5: 'DRIVER_11,T120-03,STANDARD,6099,EXTRA'
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:33Z
+Input:     data
+Reason:    data\trips_120_h20.log line 3: expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found 5: 'DRIVER_11,T120-03,STANDARD,6099,EXTRA'
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: negative-fare
+injected: sed -i '12s/,[0-9]*$/,-4000/' data/trips_063_h08.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_063_h08.log line 12: negative fare -4000
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:34Z
+Input:     data
+Reason:    data\trips_063_h08.log line 12: negative fare -4000
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: blank-line
+injected: sed -i '30s/^/\n/' data/trips_150_h20.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_150_h20.log line 30: blank line
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:36Z
+Input:     data
+Reason:    data\trips_150_h20.log line 30: blank line
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: empty-driver
+injected: sed -i '2s/^DRIVER_[0-9]*//' data/trips_001_h06.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_001_h06.log line 2: empty driver id
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:37Z
+Input:     data
+Reason:    data\trips_001_h06.log line 2: empty driver id
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: lowercase-type
+injected: sed -i '20s/STANDARD/Standard/' data/trips_080_h10.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: data\trips_080_h10.log line 20: unknown trip type 'Standard'
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:38Z
+Input:     data
+Reason:    data\trips_080_h10.log line 20: unknown trip type 'Standard'
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: unreadable-file
+injected: mkdir data/trips_151_h06.log
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: could not read data\trips_151_h06.log: data\trips_151_h06.log (Access is denied)
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:40Z
+Input:     data
+Reason:    could not read data\trips_151_h06.log: data\trips_151_h06.log (Access is denied)
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+
+================================================================
+CASE: missing-data-dir
+injected: rm -rf data
+$ java -cp target/classes com.amalitech.odo.BatchTally run
+SETTLEMENT ABORTED, no payout figures produced: cannot list trip logs in data: java.nio.file.NoSuchFileException: data
+# exit code: 1
+$ cat settlement-summary.txt
+Odo Rides settlement summary
+Status:    ABORTED
+Generated: 2026-12-04T18:15:41Z
+Input:     data
+Reason:    cannot list trip logs in data: java.nio.file.NoSuchFileException: data
+
+No payout figures were produced. Do not pay from any earlier summary or report.
+

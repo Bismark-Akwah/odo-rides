@@ -3,8 +3,13 @@ package com.amalitech.odo;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
+import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.amalitech.odo.reconciliation.Reconciliation;
+import com.amalitech.odo.reconciliation.ReconciliationReport;
+import com.amalitech.odo.reconciliation.ReconciliationReport.Check;
+import com.amalitech.odo.reconciliation.SummaryWriter;
 import com.amalitech.odo.report.ReportPrinter;
 import com.amalitech.odo.settlement.SettlementException;
 import com.amalitech.odo.settlement.SettlementJob;
@@ -13,8 +18,8 @@ import com.amalitech.odo.settlement.SettlementResult;
 // Odo Rides: daily driver settlement.
 // Reads the day's trip logs, split across many files, and totals what each driver
 // earned, in pesewas. Under com.amalitech.odo: the settlement rules live in
-// settlement.SettlementPolicy, the parallel run in settlement.SettlementJob, and the
-// report in report.ReportPrinter.
+// settlement.SettlementPolicy, the parallel run in settlement.SettlementJob, the
+// report in report.ReportPrinter, and the finance checks and summary in reconciliation.
 // This class is the command-line entry point and keeps the provided stress harness and
 // data generator unchanged, so results before and after the fixes are measured the same way.
 public class BatchTally {
@@ -22,6 +27,8 @@ public class BatchTally {
     static final int FILES = 150;
     static final int RECORDS_PER_FILE = 60;
     static final Path DATA = Paths.get("data");
+    // Control totals and check results for finance, written by "run" next to where it runs.
+    static final Path SUMMARY = Paths.get("settlement-summary.txt");
 
     // Results of the last tally(), read by the stress harness. Written only by the thread that
     // calls tally(), after the whole run has succeeded; worker threads never touch these.
@@ -72,8 +79,35 @@ public class BatchTally {
         return result.grandTotal();
     }
 
+    // One settlement run: settle, reconcile, write the summary for finance, and only if every
+    // check passed print the report. Any failure, of any kind, leaves an ABORTED summary, so an
+    // earlier day's SETTLED summary can never be mistaken for today's.
     void runOnce() throws Exception {
-        ReportPrinter.print(settle(8), System.out);
+        SettlementResult result;
+        try {
+            result = settle(8);
+        } catch (Exception e) {
+            String reason = e instanceof SettlementException ? e.getMessage() : e.toString();
+            try {
+                SummaryWriter.write(SUMMARY, SummaryWriter.formatAborted(DATA, reason, Instant.now()));
+            } catch (IOException io) {
+                System.err.println("could not write " + SUMMARY + ": " + io);
+            }
+            throw e;
+        }
+        ReconciliationReport checks = Reconciliation.check(result);
+        try {
+            SummaryWriter.write(SUMMARY, SummaryWriter.format(DATA, result, checks, Instant.now()));
+        } catch (IOException e) {
+            throw new SettlementException("could not write " + SUMMARY + " (" + e
+                    + "); without the reconciliation summary the payout is not confirmed", e);
+        }
+        if (!checks.passed()) {
+            Check failed = checks.firstFailure().orElseThrow();
+            throw new SettlementException("reconciliation check failed: " + failed.description()
+                    + " (" + failed.detail() + "); see " + SUMMARY, null);
+        }
+        ReportPrinter.print(result, System.out);
     }
 
     static BufferedReader openLog(Path f) throws IOException {

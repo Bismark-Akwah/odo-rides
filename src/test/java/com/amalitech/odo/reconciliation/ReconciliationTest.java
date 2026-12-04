@@ -1,0 +1,108 @@
+package com.amalitech.odo.reconciliation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
+import com.amalitech.odo.reconciliation.ReconciliationReport.Check;
+import com.amalitech.odo.settlement.SettlementJob;
+import com.amalitech.odo.settlement.SettlementResult;
+import com.amalitech.odo.settlement.SettlementStats;
+import com.amalitech.odo.settlement.SettlementStats.TypeTotals;
+
+class ReconciliationTest {
+
+    /** One STANDARD trip of 1000 for D1, paying 800: every figure agrees. */
+    private static SettlementResult consistent() {
+        return result(Map.of("D1", 800L), stats(1, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 1000, 800)), Map.of("D1", 1L), 0, List.of()));
+    }
+
+    private static SettlementResult result(Map<String, Long> driverTotals, SettlementStats stats) {
+        return new SettlementResult(driverTotals, 0, Set.of(), stats);
+    }
+
+    private static SettlementStats stats(int listed, int settled, long lines, long trips, long gross, long pay,
+                                         Map<String, TypeTotals> byType, Map<String, Long> byDriver,
+                                         long violations, List<String> examples) {
+        return new SettlementStats(listed, settled, lines, trips, gross, pay, byType, byDriver, violations, examples);
+    }
+
+    /** Exactly one check fails, and it is the expected one: the checks are independent of each other. */
+    private static void onlyThisCheckFails(SettlementResult r, String description) {
+        ReconciliationReport report = Reconciliation.check(r);
+        assertFalse(report.passed());
+        List<String> failed = report.checks().stream().filter(c -> !c.passed()).map(Check::description).toList();
+        assertEquals(List.of(description), failed);
+    }
+
+    @Test
+    void aConsistentResultPassesEveryCheck() {
+        ReconciliationReport report = Reconciliation.check(consistent());
+        assertTrue(report.passed());
+        assertEquals(5, report.checks().size());
+        assertTrue(report.firstFailure().isEmpty());
+    }
+
+    @Test
+    void anUnsettledFileFails() {
+        SettlementStats s = stats(2, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 1000, 800)), Map.of("D1", 1L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), "every listed file was settled");
+    }
+
+    @Test
+    void aLineThatDidNotBecomeATripFails() {
+        SettlementStats s = stats(1, 1, 2, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 1000, 800)), Map.of("D1", 1L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), "every line read became exactly one settled trip");
+    }
+
+    @Test
+    void aTypeBreakdownThatDoesNotAddUpFails() {
+        SettlementStats s = stats(1, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 999, 800)), Map.of("D1", 1L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), "trips, fares and driver pay by type add up to the totals");
+    }
+
+    @Test
+    void aShareOutsideTheFareFailsAndShowsTheTrip() {
+        SettlementStats s = stats(1, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 1000, 800)), Map.of("D1", 1L), 1,
+                List.of("DELIVERY trip T9 for D1: fare 1000, driver share 8000"));
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), "no trip pays the driver more than its fare, or less than zero");
+        assertTrue(Reconciliation.check(result(Map.of("D1", 800L), s)).firstFailure().orElseThrow()
+                .detail().contains("DELIVERY trip T9 for D1: fare 1000, driver share 8000"));
+    }
+
+    /** The kind of loss the original HashMap race caused: per-driver totals short of what was paid out trip by trip. */
+    @Test
+    void perDriverTotalsThatDoNotMatchDriverPayFail() {
+        SettlementResult r = result(Map.of("D1", 799L), consistent().stats());
+        onlyThisCheckFails(r, "driver earnings add up to the total paid to drivers");
+    }
+
+    @Test
+    void theRealSampleDataReconciles() throws Exception {
+        List<Path> files;
+        try (Stream<Path> s = Files.list(Path.of("data"))) {
+            files = s.filter(p -> p.toString().endsWith(".log")).sorted().toList();
+        }
+        SettlementResult r = new SettlementJob(Files::newBufferedReader).run(files, 16);
+        ReconciliationReport report = Reconciliation.check(r);
+        assertTrue(report.passed(), () -> report.checks().toString());
+        assertEquals(150, r.stats().filesSettled());
+        assertEquals(9000, r.stats().linesRead());
+        assertEquals(8338, r.stats().byType().get("STANDARD").trips());
+        assertEquals(662, r.stats().byType().get("POOL").trips());
+    }
+}
