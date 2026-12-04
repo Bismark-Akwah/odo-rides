@@ -1,0 +1,23 @@
+# What happens when a developer adds a DELIVERY trip type but forgets part of the change.
+# Run on a scratch copy of src/main/java; the repository source is not modified.
+# 2026-12-04T17:42:30Z  base 06f6916 + step 4 (refactor), uncommitted
+
+================================================================
+SCENARIO A: new record DeliveryTrip implements Trip, but it is NOT added to Trip's permits list
+$ javac --release 21 -d out $(find src -name '*.java')
+src\odo\domain\DeliveryTrip.java:4: error: class is not allowed to extend sealed class: Trip (as it is not listed in its 'permits' clause)
+public record DeliveryTrip(String driverId, String tripId, long farePesewas) implements Trip {
+       ^
+1 error
+# javac exit code: 1
+
+================================================================
+SCENARIO B: DeliveryTrip added to permits, but SettlementPolicy is NOT updated with delivery rules
+changed line: 19:public sealed interface Trip permits StandardTrip, PoolTrip, DeliveryTrip {
+$ javac --release 21 -d out $(find src -name '*.java')
+src\odo\settlement\SettlementPolicy.java:24: error: the switch expression does not cover all possible input values
+        return switch (trip) {
+               ^
+1 error
+# javac exit code: 1
+

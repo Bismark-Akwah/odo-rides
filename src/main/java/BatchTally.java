@@ -1,22 +1,27 @@
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
-import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import odo.report.ReportPrinter;
+import odo.settlement.SettlementException;
+import odo.settlement.SettlementJob;
+import odo.settlement.SettlementResult;
 
 // Odo Rides: daily driver settlement.
 // Reads the day's trip logs, split across many files, and totals what each driver
-// earned, in pesewas. On a standard ride the driver keeps 80% of the fare; on a pool
-// ride, where the fare is split between riders, the driver keeps 70%. It works most
-// days. Run "stress" to see the trouble the finance team keeps hitting.
+// earned, in pesewas. The settlement rules live in odo.settlement.SettlementPolicy,
+// the parallel run in odo.settlement.SettlementJob, the report in odo.report.ReportPrinter.
+// This class is the command-line entry point and keeps the provided stress harness and
+// data generator unchanged, so results before and after the fixes are measured the same way.
 public class BatchTally {
 
     static final int FILES = 150;
     static final int RECORDS_PER_FILE = 60;
     static final Path DATA = Paths.get("data");
 
-    // Results of the last tally(). Written only by the thread that calls tally(), after every
-    // worker has finished; workers never touch these (see FileTally).
+    // Results of the last tally(), read by the stress harness. Written only by the thread that
+    // calls tally(), after the whole run has succeeded; worker threads never touch these.
     final Map<String, Long> totals = new HashMap<>();   // pesewas earned per driver
     long poolFares = 0;                                   // pool fares collected, for the pool report
     final List<String> warnings = new ArrayList<>();     // one settlement note per pool trip
@@ -42,133 +47,30 @@ public class BatchTally {
         }
     }
 
-    // How long a whole tally may take before it is abandoned (the original's one-minute limit).
-    static final long TALLY_TIMEOUT_SECONDS = 60;
-
-    // A settlement run that could not be completed correctly. Checked, so no caller can ignore it:
-    // the one thing this job must never do is report totals built from partial data.
-    static final class SettlementException extends Exception {
-        private static final long serialVersionUID = 1L;
-        SettlementException(String message, Throwable cause) { super(message, cause); }
-    }
-
-    // One line of a trip log that is not a valid DRIVER,TRIP_ID,TYPE,FARE record.
-    static final class MalformedRecordException extends Exception {
-        private static final long serialVersionUID = 1L;
-        MalformedRecordException(Path file, int lineNo, String reason) {
-            super(file + " line " + lineNo + ": " + reason);
-        }
-    }
-
-    // Everything one file contributes. Built by exactly one worker thread, then handed
-    // back whole through its Future, so no two threads ever share it.
-    static final class FileTally {
-        final Map<String, Long> totals = new HashMap<>();
-        long poolFares = 0;
-        final Set<String> notes = new LinkedHashSet<>();
-    }
-
-    // Read one log file into its own FileTally. Touches no shared state. Any read error or
-    // invalid record is thrown, never skipped: a file is counted completely or not at all.
-    FileTally processFile(Path f) throws IOException, MalformedRecordException {
-        FileTally t = new FileTally();
-        try (BufferedReader r = openLog(f)) {
-            String line;
-            int lineNo = 0;
-            while ((line = r.readLine()) != null) {
-                lineNo++;
-                if (line.isBlank()) throw new MalformedRecordException(f, lineNo, "blank line");
-                String[] p = line.split(",", -1);   // -1 keeps trailing empty fields, so "a,b,c,d," is caught
-                if (p.length != 4) {
-                    throw new MalformedRecordException(f, lineNo,
-                            "expected 4 fields DRIVER,TRIP_ID,TYPE,FARE but found " + p.length + ": '" + line + "'");
-                }
-                String key = p[0];
-                String id = p[1];
-                String type = p[2];
-                if (key.isEmpty()) throw new MalformedRecordException(f, lineNo, "empty driver id");
-                if (id.isEmpty()) throw new MalformedRecordException(f, lineNo, "empty trip id");
-                long value;
-                try {
-                    value = Long.parseLong(p[3]);
-                } catch (NumberFormatException e) {
-                    throw new MalformedRecordException(f, lineNo, "fare is not a whole number of pesewas: '" + p[3] + "'");
-                }
-                if (value < 0) throw new MalformedRecordException(f, lineNo, "negative fare " + value);
-                try {
-                    if (type.equals("STANDARD")) {
-                        t.totals.merge(key, Math.multiplyExact(value, 80) / 100, Math::addExact);
-                    } else if (type.equals("POOL")) {
-                        t.totals.merge(key, Math.multiplyExact(value, 70) / 100, Math::addExact);
-                        t.poolFares = Math.addExact(t.poolFares, value);
-                        t.notes.add("Pool trip " + id + " for " + key + ": fare " + value + ", driver share 70%");
-                    } else {
-                        throw new MalformedRecordException(f, lineNo, "unknown trip type '" + type + "'");
-                    }
-                } catch (ArithmeticException e) {
-                    throw new MalformedRecordException(f, lineNo, "amount overflows: fare " + value);
-                }
-            }
-        }
-        return t;
-    }
-
-    // Tally every file in parallel, then merge on this thread. Either every file is counted and
-    // the fields hold the complete result, or a SettlementException is thrown and they stay empty.
-    long tally(int threads) throws SettlementException, InterruptedException {
-        totals.clear(); poolFares = 0; warnings.clear();
+    // Settle every log in DATA on the given number of threads. Either returns the complete
+    // result or throws; never a partial one.
+    SettlementResult settle(int threads) throws SettlementException, InterruptedException {
         List<Path> files;
         try {
             files = listData();
         } catch (IOException e) {
             throw new SettlementException("cannot list trip logs in " + DATA + ": " + e, e);
         }
-        Map<String, Long> mergedTotals = new HashMap<>();
-        long mergedPoolFares = 0;
-        Set<String> notes = new LinkedHashSet<>();          // de-duplicates, keeps first-seen order
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        try {
-            List<Future<FileTally>> futures = new ArrayList<>();
-            for (Path f : files) futures.add(pool.submit(() -> processFile(f)));
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TALLY_TIMEOUT_SECONDS);
-            for (int i = 0; i < files.size(); i++) {         // merge in file order: deterministic
-                Path f = files.get(i);
-                FileTally t;
-                try {
-                    // waits for this file; re-throws its failure; one deadline across all files
-                    t = futures.get(i).get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
-                } catch (ExecutionException e) {
-                    Throwable cause = e.getCause();
-                    String why = cause instanceof MalformedRecordException ? cause.getMessage()
-                            : cause instanceof IOException ? "could not read " + f + ": " + cause.getMessage()
-                            : f + ": " + cause;
-                    throw new SettlementException(why, cause);
-                } catch (TimeoutException e) {
-                    throw new SettlementException("not finished within " + TALLY_TIMEOUT_SECONDS
-                            + "s (still waiting on " + f + ")", e);
-                }
-                t.totals.forEach((driver, amount) -> mergedTotals.merge(driver, amount, Math::addExact));
-                mergedPoolFares = Math.addExact(mergedPoolFares, t.poolFares);
-                notes.addAll(t.notes);
-            }
-        } finally {
-            pool.shutdownNow();     // all tasks done on success; on failure, cancel what's left
-        }
-        // Every file succeeded: only now publish the result.
-        totals.putAll(mergedTotals);
-        poolFares = mergedPoolFares;
-        warnings.addAll(notes);
-        long grand = 0;
-        for (long v : totals.values()) grand = Math.addExact(grand, v);
-        return grand;
+        return new SettlementJob(BatchTally::openLog).run(files, threads);
+    }
+
+    // The stress harness's view of a run: fills the fields above and returns the grand total.
+    long tally(int threads) throws SettlementException, InterruptedException {
+        totals.clear(); poolFares = 0; warnings.clear();
+        SettlementResult result = settle(threads);
+        totals.putAll(result.driverTotals());
+        poolFares = result.poolFares();
+        warnings.addAll(result.poolNotes());
+        return result.grandTotal();
     }
 
     void runOnce() throws Exception {
-        long grand = tally(8);
-        System.out.println("Earnings per driver (pesewas):");
-        new TreeMap<>(totals).forEach((k, v) -> System.out.println("  " + k + ": " + v));
-        System.out.println("Pool fares collected: " + poolFares + " (" + warnings.size() + " pool trips)");
-        System.out.println("Total paid to drivers: " + grand);
+        ReportPrinter.print(settle(8), System.out);
     }
 
     static BufferedReader openLog(Path f) throws IOException {
