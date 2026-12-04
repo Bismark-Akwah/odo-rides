@@ -15,7 +15,8 @@ public class BatchTally {
     static final int RECORDS_PER_FILE = 60;
     static final Path DATA = Paths.get("data");
 
-    // Shared tallies. These are final, so they are safe to share... right?
+    // Results of the last tally(). Written only by the thread that calls tally(), after every
+    // worker has finished; workers never touch these (see FileTally).
     final Map<String, Long> totals = new HashMap<>();   // pesewas earned per driver
     long poolFares = 0;                                   // pool fares collected, for the pool report
     final List<String> warnings = new ArrayList<>();     // one settlement note per pool trip
@@ -34,8 +35,17 @@ public class BatchTally {
         }
     }
 
-    // Read one log file and add its records to the shared tallies.
-    void processFile(Path f) {
+    // Everything one file contributes. Built by exactly one worker thread, then handed
+    // back whole through its Future, so no two threads ever share it.
+    static final class FileTally {
+        final Map<String, Long> totals = new HashMap<>();
+        long poolFares = 0;
+        final Set<String> notes = new LinkedHashSet<>();
+    }
+
+    // Read one log file into its own FileTally. Touches no shared state.
+    FileTally processFile(Path f) {
+        FileTally t = new FileTally();
         try (BufferedReader r = openLog(f)) {
             String line;
             while ((line = r.readLine()) != null) {
@@ -45,32 +55,36 @@ public class BatchTally {
                 String type = p[2];
                 long value = Long.parseLong(p[3]);
                 if (type.equals("STANDARD")) {
-                    totals.put(key, totals.getOrDefault(key, 0L) + value * 80 / 100);
+                    t.totals.merge(key, value * 80 / 100, Long::sum);
                 } else if (type.equals("POOL")) {
-                    totals.put(key, totals.getOrDefault(key, 0L) + value * 70 / 100);
-                    poolFares = poolFares + value;
-                    addWarning("Pool trip " + id + " for " + key + ": fare " + value + ", driver share 70%");
+                    t.totals.merge(key, value * 70 / 100, Long::sum);
+                    t.poolFares += value;
+                    t.notes.add("Pool trip " + id + " for " + key + ": fare " + value + ", driver share 70%");
                 }
             }
         } catch (IOException e) {
             System.out.println("could not read " + f + ": " + e.getMessage());
         }
-    }
-
-    void addWarning(String msg) {
-        boolean seen = false;
-        for (String w : warnings) {
-            if (w.equals(msg)) { seen = true; break; }
-        }
-        if (!seen) warnings.add(msg);
+        return t;
     }
 
     long tally(int threads) throws Exception {
         totals.clear(); poolFares = 0; warnings.clear();
         ExecutorService pool = Executors.newFixedThreadPool(threads);
-        for (Path f : listData()) pool.execute(() -> processFile(f));
-        pool.shutdown();
-        pool.awaitTermination(1, TimeUnit.MINUTES);
+        try {
+            List<Future<FileTally>> futures = new ArrayList<>();
+            for (Path f : listData()) futures.add(pool.submit(() -> processFile(f)));
+            Set<String> notes = new LinkedHashSet<>();          // de-duplicates, keeps first-seen order
+            for (Future<FileTally> fut : futures) {             // merge in file order: deterministic
+                FileTally t = fut.get();                        // waits; re-throws a worker's failure
+                t.totals.forEach((driver, amount) -> totals.merge(driver, amount, Long::sum));
+                poolFares += t.poolFares;
+                notes.addAll(t.notes);
+            }
+            warnings.addAll(notes);
+        } finally {
+            pool.shutdownNow();     // all tasks done on success; on failure, cancel what's left
+        }
         long grand = 0;
         for (long v : totals.values()) grand += v;
         return grand;

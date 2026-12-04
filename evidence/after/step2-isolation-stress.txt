@@ -1,0 +1,49 @@
+================================================================
+$ java -cp target/classes BatchTally stress 
+# 2026-12-04T17:27:22Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0  elapsed: 4s
+
+================================================================
+$ java -cp target/classes BatchTally stress 
+# 2026-12-04T17:27:26Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0  elapsed: 6s
+
+================================================================
+$ java -cp target/classes BatchTally stress 
+# 2026-12-04T17:27:32Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 200 runs on 16 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0  elapsed: 6s
+
+================================================================
+$ java -cp target/classes BatchTally stress 200 1
+# 2026-12-04T17:27:38Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 200 runs on 1 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0  elapsed: 16s
+
+================================================================
+$ java -cp target/classes BatchTally stress 200 4
+# 2026-12-04T17:27:55Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 200 runs on 4 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0  elapsed: 7s
+
+================================================================
+$ java -cp target/classes BatchTally stress 200 32
+# 2026-12-04T17:28:02Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 200 runs on 32 threads: 0 wrong, 0 with a crashed worker, 200 correct
+--- log readers opened: 30000, closed: 30000
+# exit code: 0  elapsed: 6s
+
+================================================================
+$ java -cp target/classes BatchTally stress 1000 16
+# 2026-12-04T17:28:09Z  base 21f6e7d + step 2 (per-file tallies merged on main thread), uncommitted
+--- 1000 runs on 16 threads: 0 wrong, 0 with a crashed worker, 1000 correct
+--- log readers opened: 150000, closed: 150000
+# exit code: 0  elapsed: 27s
+
