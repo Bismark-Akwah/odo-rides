@@ -36,6 +36,9 @@ public final class SettlementJob {
     /** How long a whole run may take before it is abandoned (the original program's limit). */
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(60);
 
+    /** After a failure, how long to wait for cancelled workers to finish closing their files. */
+    static final Duration WORKER_STOP_GRACE = Duration.ofSeconds(10);
+
     /** Opens one log file. Callers can count or wrap readers; the job always closes them. */
     @FunctionalInterface
     public interface LogOpener {
@@ -74,8 +77,8 @@ public final class SettlementJob {
                 } catch (ExecutionException e) {
                     throw new SettlementException(describe(f, e.getCause()), e.getCause());
                 } catch (TimeoutException e) {
-                    throw new SettlementException("not finished within " + timeout.toSeconds()
-                            + "s (still waiting on " + f + ")", e);
+                    throw new SettlementException("not finished within " + timeout.toMillis()
+                            + " ms (still waiting on " + f + ")", e);
                 }
                 try {
                     merged.addAll(fileTally);
@@ -84,9 +87,23 @@ public final class SettlementJob {
                 }
             }
         } finally {
-            pool.shutdownNow();     // all tasks done on success; on failure, cancel what's left
+            pool.shutdownNow();     // on failure, cancel what's left (on success, all tasks are done)
+            awaitWorkers(pool);     // never return while a worker could still hold a file open
         }
         return merged.toResult();
+    }
+
+    /**
+     * shutdownNow() only asks running workers to stop; it does not wait for them. Wait (bounded,
+     * so a read that is truly stuck cannot hang the job after it has already failed) until they
+     * have finished and closed their readers.
+     */
+    private static void awaitWorkers(ExecutorService pool) {
+        try {
+            pool.awaitTermination(WORKER_STOP_GRACE.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();     // keep the interrupt for our caller
+        }
     }
 
     /** Reads one file into its own tally. Runs on a worker thread and touches no shared state. */
