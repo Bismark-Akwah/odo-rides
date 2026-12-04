@@ -235,3 +235,25 @@ checks do not scale.
   explained by the leak and the code, but not demonstrated.
 - The crash rate is roughly constant between 4 and 32 threads (40–48 runs per 200). More threads
   did not mean more crashes in these runs. Even 4 threads produce enough overlap.
+
+---
+
+## 6. Resolution (added after the fixes)
+
+Everything above this line is the diagnosis as committed in `b17123b`, before any code
+changed; it has not been edited. This section only records where each defect was fixed.
+Design reasoning is in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md); numbers are in
+[docs/TESTING_AND_EVIDENCE.md](docs/TESTING_AND_EVIDENCE.md).
+
+| Defect | Fixed in | How | Evidence |
+|---|---|---|---|
+| D1 `HashMap` totals | `b28b296` | Each file is tallied in its own `FileTally`, confined to one worker, returned through a `Future` and merged on the calling thread. No mutable state is shared between workers. | `evidence/after/step2-isolation-stress.txt`: 0 wrong in every configuration |
+| D2 invisible failures, exit 0 | `b28b296`, `06f6916`, `aa67c0f` | `Future.get()` re-throws worker failures; one overall deadline; a checked `SettlementException`; results are published only on success; `run` exits 1 with no report; cancelled workers are awaited before returning | `step3-failure-cases.txt`, `step5-tests-before-fix.txt` / `step5-regression-tests.txt` |
+| D3 `ArrayList` notes | `b28b296` | Notes are collected per file and merged into a `LinkedHashSet` on one thread | 0 crashes in every configuration |
+| D4 readers never closed | `21f6e7d` | try-with-resources | `step1-readers-stress.txt`: 30,000 opened, 30,000 closed |
+| D5 read errors swallowed | `06f6916` | `IOException` propagates and aborts the run, naming the file | `step3-failure-cases.txt` (unreadable-file, missing-data-dir) |
+| D6 unknown trip types ignored | `06f6916`, `342bea7` | At runtime: an unknown type aborts the run with file and line. At compile time: sealed `Trip` plus an exhaustive switch in `SettlementPolicy`. A test checks that the parser covers every trip kind. | `step3-failure-cases.txt`, `step4-delivery-compile-check.txt` |
+| D7 `poolFares` race | `b28b296` | Summed per file, merged on one thread | pool fares exact in every run |
+
+Found later, by the tests rather than by the stress harness: after a failed run, `run()`
+returned while cancelled workers could still have files open. This was fixed in `aa67c0f`.
