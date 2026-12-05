@@ -107,4 +107,62 @@ class ReconciliationTest {
         assertEquals(8338, r.stats().byType().get("STANDARD").trips());
         assertEquals(662, r.stats().byType().get("POOL").trips());
     }
+
+    private static final String BY_TYPE = "trips, fares and driver pay by type add up to the totals";
+    private static final String PER_DRIVER = "driver earnings add up to the total paid to drivers";
+
+    private static Check check(SettlementResult r, String description) {
+        return Reconciliation.check(r).checks().stream().filter(c -> c.description().equals(description))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    void everyCheckExplainsItsFigures() {
+        List<String> details = Reconciliation.check(consistent()).checks().stream().map(Check::detail).toList();
+        assertEquals(List.of(
+                "1 of 1",
+                "1 trips from 1 lines",
+                "by type: 1 trips, 1000 fares, 800 driver pay; totals: 1 trips, 1000 fares, 800 driver pay",
+                "0 trips out of range",
+                "per-driver earnings 800, paid trip by trip 800; per-driver trips 1 of 1"), details);
+    }
+
+    @Test
+    void aTypeBreakdownWithTheWrongTripCountFails() {
+        SettlementStats s = stats(1, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(2, 1000, 800)), Map.of("D1", 1L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), BY_TYPE);
+    }
+
+    @Test
+    void aTypeBreakdownWithTheWrongDriverPayFails() {
+        SettlementStats s = stats(1, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 1000, 799)), Map.of("D1", 1L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), BY_TYPE);
+    }
+
+    @Test
+    void typeTotalsThatOverflowFailInsteadOfWrapping() {
+        SettlementStats s = stats(1, 1, 2, 2, 0, 0,
+                Map.of("STANDARD", new TypeTotals(1, Long.MAX_VALUE, 0), "POOL", new TypeTotals(1, Long.MAX_VALUE, 0)),
+                Map.of("D1", 2L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 0L), s), BY_TYPE);
+    }
+
+    @Test
+    void perDriverTripCountsThatDoNotMatchFail() {
+        SettlementStats s = stats(1, 1, 1, 1, 1000, 800,
+                Map.of("STANDARD", new TypeTotals(1, 1000, 800)), Map.of("D1", 2L), 0, List.of());
+        onlyThisCheckFails(result(Map.of("D1", 800L), s), PER_DRIVER);
+        assertEquals("per-driver earnings 800, paid trip by trip 800; per-driver trips 2 of 1",
+                check(result(Map.of("D1", 800L), s), PER_DRIVER).detail());
+    }
+
+    @Test
+    void perDriverEarningsThatOverflowFailInsteadOfWrapping() {
+        SettlementResult r = result(Map.of("D1", Long.MAX_VALUE, "D2", 1L), consistent().stats());
+        onlyThisCheckFails(r, PER_DRIVER);
+        assertEquals("per-driver earnings overflow, paid trip by trip 800; per-driver trips 1 of 1",
+                check(r, PER_DRIVER).detail());
+    }
 }

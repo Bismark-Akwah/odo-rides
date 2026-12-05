@@ -1,0 +1,17 @@
+Coverage and mutation testing
+# 2026-12-05T00:22:13Z  base ece4971 + step 4 tests, uncommitted
+# Tools run from the command line (JaCoCo 0.8.12, PIT 1.17.0 + pitest-junit5-plugin 1.2.1, on JDK 21).
+# Excluded: com.amalitech.odo.BatchTally (the entry point that calls System.exit).
+# PIT's line figure counts the empty private constructors of Reconciliation, SummaryWriter and
+# ReportPrinter (6 lines, no mutants), which JaCoCo leaves out.
+
+== JaCoCo: classes with anything missed (BatchTally excluded)
+  TOTAL missed: instructions 0/2675, branches 0/141, lines 0/418
+== PIT exit=0
+>> Line Coverage (for mutated classes only): 417/423 (99%)
+>> Generated 177 mutations Killed 177 (100%)
+>> Mutations with no coverage 0. Test strength 100%
+== not killed
+
+== tests
+tests=126 failures=0 errors=0 skipped=0

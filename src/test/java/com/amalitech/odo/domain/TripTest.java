@@ -41,4 +41,16 @@ class TripTest {
     void acceptsZeroFare() {
         assertEquals(0, new Trip("D1", "T1", new PoolTripType(), 0).farePesewas());
     }
+
+    @Test
+    void rejectsNullDriverId() {
+        assertEquals("empty driver id",
+                assertThrows(IllegalArgumentException.class, () -> new Trip(null, "T1", STANDARD, 100)).getMessage());
+    }
+
+    @Test
+    void rejectsNullTripId() {
+        assertEquals("empty trip id",
+                assertThrows(IllegalArgumentException.class, () -> new Trip("D1", null, STANDARD, 100)).getMessage());
+    }
 }

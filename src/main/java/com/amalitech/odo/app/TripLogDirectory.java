@@ -7,7 +7,6 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -33,12 +32,19 @@ public final class TripLogDirectory {
 
     /** The day's logs, sorted by name, so files are always merged in the same order. */
     public List<Path> list() throws IOException {
-        List<Path> out = new ArrayList<>();
+        List<Path> found = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.log")) {
-            for (Path p : ds) out.add(p);
+            for (Path p : ds) found.add(p);
         }
-        out.sort(Comparator.naturalOrder());
-        return out;
+        return inNameOrder(found);
+    }
+
+    /**
+     * Sorted by name. The order a folder lists its files in depends on the file system (NTFS
+     * happens to list by name, most Linux file systems do not), so it is never relied on.
+     */
+    static List<Path> inNameOrder(List<Path> paths) {
+        return paths.stream().sorted().toList();
     }
 
     /** Opens one log. The caller must close the reader; closing it is counted. */

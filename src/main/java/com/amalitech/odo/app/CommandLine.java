@@ -58,7 +58,7 @@ public final class CommandLine {
         DailySettlement settlement = new DailySettlement(logs, TRIP_TYPES, summaryFile, out, err, clock);
         switch (cmd) {
             case "generate" -> new SampleDataGenerator(dataDir, out).generate();
-            case "stress" -> new StressHarness(logs, settlement, out).stress(
+            case "stress" -> new StressHarness(logs, settlement::settle, out).stress(
                     args.length > 1 ? Integer.parseInt(args[1]) : 200,
                     args.length > 2 ? Integer.parseInt(args[2]) : 16);
             default -> {

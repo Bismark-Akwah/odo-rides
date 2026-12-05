@@ -18,7 +18,10 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -231,5 +234,89 @@ class SettlementJobTest {
         assertEquals(Long.parseLong(expected[0]), r.grandTotal());
         assertEquals(Long.parseLong(expected[1]), r.poolFares());
         assertEquals(Integer.parseInt(expected[2]), r.poolNotes().size());
+    }
+
+    // ------------------------------------------------------------------ amounts that do not fit
+
+    @Test
+    void aFareTooLargeToSettleAbortsWithFileAndLine() throws Exception {
+        long huge = Long.MAX_VALUE / 10;                     // * 80 does not fit in a long
+        Path f = write("a.log", "DRIVER_01,T1,STANDARD,1000", "DRIVER_01,T2,STANDARD," + huge);
+
+        SettlementException e = assertThrows(SettlementException.class,
+                () -> new SettlementJob(new CountingOpener(), PARSER).run(List.of(f), 1));
+        assertEquals(f + " line 2: amount overflows: fare " + huge, e.getMessage());
+    }
+
+    @Test
+    void totalsThatOnlyOverflowWhenFilesAreMergedAbortTheRun() throws Exception {
+        long fare = Long.MAX_VALUE / 100;                    // each file alone fits; two together do not
+        List<String> lines = new ArrayList<>();
+        for (int i = 0; i < 70; i++) lines.add("DRIVER_01,T" + i + ",STANDARD," + fare);
+        Path a = write("a.log", lines.toArray(String[]::new));
+        Path b = write("b.log", lines.toArray(String[]::new));
+
+        SettlementException e = assertThrows(SettlementException.class,
+                () -> new SettlementJob(new CountingOpener(), PARSER).run(List.of(a, b), 2));
+        assertEquals("totals overflow while adding " + b, e.getMessage());
+    }
+
+    // ------------------------------------------------------------------ unexpected failures
+
+    @Test
+    void anUnexpectedWorkerFailureAbortsAndNamesTheFile() throws Exception {
+        Path f = write("a.log", "DRIVER_01,T1,STANDARD,1000");
+        SettlementJob.LogOpener broken = file -> {
+            throw new IllegalStateException("opener bug");
+        };
+
+        SettlementException e = assertThrows(SettlementException.class,
+                () -> new SettlementJob(broken, PARSER).run(List.of(f), 1));
+        assertEquals(f + ": java.lang.IllegalStateException: opener bug", e.getMessage());
+    }
+
+    /**
+     * If the caller is interrupted while it waits for cancelled workers to stop, it stops waiting,
+     * still reports the failure, and keeps the interrupt for its own caller instead of losing it.
+     */
+    @Test
+    void anInterruptWhileWaitingForWorkersIsKeptForTheCaller() throws Exception {
+        Path f = write("a.log", "DRIVER_01,T1,STANDARD,1000");
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicBoolean cancelRequested = new AtomicBoolean();
+        SettlementJob.LogOpener ignoresCancel = file -> {   // a worker that will not stop when asked
+            while (true) {
+                try {
+                    release.await();
+                    return Files.newBufferedReader(file);
+                } catch (InterruptedException e) {
+                    cancelRequested.set(true);
+                }
+            }
+        };
+        SettlementJob job = new SettlementJob(ignoresCancel, PARSER, Duration.ofMillis(100));
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        AtomicBoolean interruptKept = new AtomicBoolean();
+        Thread caller = new Thread(() -> {
+            try {
+                job.run(List.of(f), 1);
+            } catch (Throwable t) {
+                thrown.set(t);
+            }
+            interruptKept.set(Thread.currentThread().isInterrupted());
+        });
+
+        long start = System.nanoTime();
+        caller.start();
+        while (!cancelRequested.get()) Thread.sleep(5);     // the run timed out and cancelled the worker
+        caller.interrupt();                                  // now interrupt the caller while it waits
+        caller.join(5_000);
+        long tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        release.countDown();
+
+        assertTrue(thrown.get() instanceof SettlementException, String.valueOf(thrown.get()));
+        assertTrue(thrown.get().getMessage().startsWith("not finished within 100 ms"), thrown.get().getMessage());
+        assertTrue(interruptKept.get(), "the interrupt must be kept for the caller");
+        assertTrue(tookMs < SettlementJob.WORKER_STOP_GRACE.toMillis(), "stopped waiting when interrupted: " + tookMs + " ms");
     }
 }

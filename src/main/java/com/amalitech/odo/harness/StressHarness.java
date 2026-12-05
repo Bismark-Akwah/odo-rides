@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.amalitech.odo.app.DailySettlement;
 import com.amalitech.odo.app.TripLogDirectory;
 import com.amalitech.odo.settlement.SettlementException;
 import com.amalitech.odo.settlement.SettlementResult;
@@ -15,17 +14,24 @@ import com.amalitech.odo.settlement.SettlementResult;
  * The stress harness provided with the starter: settles the same day many times and compares
  * every result with {@code EXPECTED.txt}. The checks and the output lines are the starter's,
  * unchanged, so results before and after the fixes are measured the same way. It now reads each
- * result from {@link DailySettlement} instead of from fields of the old single class.
+ * result from a {@link Settler} (in production, {@code DailySettlement::settle}) instead of from
+ * fields of the old single class.
  */
 public final class StressHarness {
 
+    /** Settles the day once on the given number of threads. */
+    @FunctionalInterface
+    public interface Settler {
+        SettlementResult settle(int threads) throws SettlementException, InterruptedException;
+    }
+
     private final TripLogDirectory logs;
-    private final DailySettlement settlement;
+    private final Settler settler;
     private final PrintStream out;
 
-    public StressHarness(TripLogDirectory logs, DailySettlement settlement, PrintStream out) {
+    public StressHarness(TripLogDirectory logs, Settler settler, PrintStream out) {
         this.logs = Objects.requireNonNull(logs, "logs");
-        this.settlement = Objects.requireNonNull(settlement, "settlement");
+        this.settler = Objects.requireNonNull(settler, "settler");
         this.out = Objects.requireNonNull(out, "out");
     }
 
@@ -41,7 +47,7 @@ public final class StressHarness {
             int wrong = 0, crashedRuns = 0, shown = 0;
             for (int i = 0; i < runs; i++) {
                 int before = crashedWorkers.get();
-                SettlementResult result = settlement.settle(threads);
+                SettlementResult result = settler.settle(threads);
                 long grand = result.grandTotal();
                 long poolFares = result.poolFares();
                 int warnings = result.poolNotes().size();

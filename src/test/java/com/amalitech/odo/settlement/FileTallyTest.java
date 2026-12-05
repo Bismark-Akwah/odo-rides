@@ -171,4 +171,34 @@ class FileTallyTest {
         SettlementResult r = new SettlementResult(Map.of("A", Long.MAX_VALUE, "B", 1L), 0, Set.of(), SettlementStats.empty());
         assertThrows(ArithmeticException.class, r::grandTotal);
     }
+
+    @Test
+    void aZeroFareTripPaysNothingAndIsNotAViolation() {
+        FileTally t = new FileTally();
+        t.add(settle(STANDARD, "D", "T1", 0));
+        t.add(settle(POOL, "D", "T2", 0));
+        SettlementStats s = t.toResult(1).stats();
+        assertEquals(0, s.shareViolations());
+        assertEquals(List.of(), s.shareViolationExamples());
+    }
+
+    private static FileTally withViolations(String prefix, int n) {
+        FileTally t = new FileTally();
+        for (int i = 0; i < n; i++) {
+            t.add(new TripSettlement("D", prefix + i, "STANDARD", 100, 101, 0, java.util.Optional.empty()));
+        }
+        return t;
+    }
+
+    @Test
+    void mergingAddsViolationCountsAndKeepsTheFirstFiveExamples() {
+        FileTally merged = new FileTally();
+        merged.addAll(withViolations("A", 3));
+        merged.addAll(withViolations("B", 4));
+
+        SettlementStats s = merged.toResult(2).stats();
+        assertEquals(7, s.shareViolations());
+        assertEquals(List.of("A0", "A1", "A2", "B0", "B1"),
+                s.shareViolationExamples().stream().map(e -> e.split(" ")[2]).toList());
+    }
 }

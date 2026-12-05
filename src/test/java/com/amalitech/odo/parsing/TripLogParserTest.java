@@ -64,4 +64,9 @@ class TripLogParserTest {
         MalformedRecordException e = assertThrows(MalformedRecordException.class, () -> parser.parse("", FILE, 3));
         assertEquals(FILE + " line 3: blank line", e.getMessage());
     }
+
+    @Test
+    void aZeroFareIsAccepted() throws Exception {
+        assertEquals(0, parser.parse("DRIVER_01,T1,STANDARD,0", FILE, 1).farePesewas());
+    }
 }
