@@ -1,0 +1,60 @@
+Coverage and mutation thresholds enforced by the build
+# 2026-12-05T00:41:34Z  base d938620 + pom.xml quality gates, uncommitted
+# JaCoCo 0.8.16: line, branch and instruction coverage must be 100% (BatchTally excluded).
+# PIT 1.30.2 + pitest-junit5-plugin 1.2.3: every mutant must be killed (BatchTally excluded).
+# PIT 1.30.2 generates 184 mutants here; the command-line PIT 1.17.0 used for step 9 generated 177.
+
+================================================================
+1. $ mvn clean verify          (Maven on JDK 21)
+================================================================
+[INFO] Tests run: 126, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Analyzed bundle 'odo-rides' with 26 classes
+[INFO] All coverage checks have been met.
+>> Generated 184 mutations Killed 184 (100%)
+>> Mutations with no coverage 0. Test strength 100%
+[INFO] BUILD SUCCESS
+[INFO] Total time:  03:43 min
+
+================================================================
+2. $ mvn clean verify          (Maven on JDK 25)
+================================================================
+Java version: 25.0.5.0.2, vendor: Microsoft (JAVA_HOME set to the JDK 25 install)
+[INFO] Tests run: 126, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Analyzed bundle 'odo-rides' with 26 classes
+[INFO] All coverage checks have been met.
+>> Generated 184 mutations Killed 184 (100%)
+>> Mutations with no coverage 0. Test strength 100%
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:27 min
+
+================================================================
+3. The gates fail when the tests get weaker (throwaway copies)
+================================================================
+3a. StressHarnessTest.atMostTenProblemRunsAreShown no longer counts the "run N:" lines.
+    Every line is still run (coverage stays 100%), but two mutants now survive:
+[INFO] Tests run: 126, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Analyzed bundle 'odo-rides' with 26 classes
+[INFO] All coverage checks have been met.
+>> Generated 184 mutations Killed 182 (99%)
+>> Mutations with no coverage 0. Test strength 99%
+[ERROR] BUILD FAILURE
+[INFO] Total time:  01:55 min
+[ERROR] Failed to execute goal org.pitest:pitest-maven:1.30.2:mutationCoverage (require-every-mutant-killed) on project odo-rides: Mutation score of 99 is below threshold of 100 -> [Help 1]
+    Surviving mutants (target/pit-reports/mutations.xml):
+      StressHarness.java:58  ConditionalsBoundaryMutator  changed conditional boundary   (shown++ < 10)
+      StressHarness.java:58  IncrementsMutator            changed increment from 1 to -1 (shown++)
+
+3b. TripTypeRegistryTest deleted: coverage drops and the build stops at the coverage check.
+[INFO] Tests run: 115, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Analyzed bundle 'odo-rides' with 26 classes
+[WARNING] Rule violated for bundle odo-rides: lines covered ratio is 0.99, but expected minimum is 1.00
+[WARNING] Rule violated for bundle odo-rides: branches covered ratio is 0.96, but expected minimum is 1.00
+[WARNING] Rule violated for bundle odo-rides: instructions covered ratio is 0.99, but expected minimum is 1.00
+[ERROR] BUILD FAILURE
+[INFO] Total time:  16.703 s
+
+================================================================
+4. Everyday commands are not slowed down
+================================================================
+mvn clean test:    20s with the plugins (coverage recorded), 21s before them; PIT does not run
+mvn clean package: 20s; PIT does not run; java -jar target/odo-rides.jar works as before
