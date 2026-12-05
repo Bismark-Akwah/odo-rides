@@ -252,8 +252,13 @@ Design reasoning is in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md); num
 | D3 `ArrayList` notes | `b28b296` | Notes are collected per file and merged into a `LinkedHashSet` on one thread | 0 crashes in every configuration |
 | D4 readers never closed | `21f6e7d` | try-with-resources | `step1-readers-stress.txt`: 30,000 opened, 30,000 closed |
 | D5 read errors swallowed | `06f6916` | `IOException` propagates and aborts the run, naming the file | `step3-failure-cases.txt` (unreadable-file, missing-data-dir) |
-| D6 unknown trip types ignored | `06f6916`, `342bea7` | At runtime: an unknown type aborts the run with file and line. At compile time: sealed `Trip` plus an exhaustive switch in `SettlementPolicy`. A test checks that the parser covers every trip kind. | `step3-failure-cases.txt`, `step4-delivery-compile-check.txt` |
+| D6 unknown trip types ignored | `06f6916`, `342bea7`, `a0e54df` | An unknown type aborts the run with file and line. Since `a0e54df` each trip type is its own class, registered in one list; the parser accepts only registered codes, duplicate codes stop the program at startup, and a type without a settlement rule does not compile. (`342bea7` first used a sealed `Trip` with an exhaustive switch; that design was replaced so that new types are added without modifying existing classes.) | `step3-failure-cases.txt`, `step8-adding-a-trip-type.txt` |
 | D7 `poolFares` race | `b28b296` | Summed per file, merged on one thread | pool fares exact in every run |
 
 Found later, by the tests rather than by the stress harness: after a failed run, `run()`
 returned while cancelled workers could still have files open. This was fixed in `aa67c0f`.
+
+Later steps restructured the code without changing its results (`e8d9017`, `a0e54df`,
+`ece4971`) and brought the tests to 100% line, branch and mutation coverage, enforced by
+`mvn verify` (`d938620`, `fb55023`). The final code still gives 0 wrong runs and closes every
+reader (`step11-final-stress.txt`).

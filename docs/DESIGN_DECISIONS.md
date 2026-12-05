@@ -13,26 +13,36 @@ silently breaking the totals. The defects themselves are described in
    data the output is byte-identical to the corrected baseline.
 3. **No silent failures.** A run either settles every trip, or produces no payout figures and
    says why.
-4. **Safe to extend.** Adding deliveries must make every place that needs a change visible,
-   rather than leaving any of it to memory.
-5. **Measured the same way before and after.** The provided stress harness (`stress`,
-   `generate`, `openLog`, `listData`) is byte-identical to the original starter. The only
-   addition is a `package` line at the top of the file. The "after" numbers therefore come
-   from exactly the same measuring tool as the "before" numbers.
+4. **Safe to extend.** Adding deliveries must not require changing the code that already
+   settles standard and pool trips, and every mistake in adding them must be caught rather
+   than left to memory.
+5. **Measured the same way before and after.** Up to the reconciliation summary (`f5074b6`),
+   the provided stress harness (`stress`, `generate`, `openLog`, `listData`) was byte-identical
+   to the original starter apart from a `package` line, and the before/after comparison in
+   [TESTING_AND_EVIDENCE.md](TESTING_AND_EVIDENCE.md) uses that code. When `BatchTally` was later
+   split up (`e8d9017`), the harness moved into `harness/StressHarness` and
+   `harness/SampleDataGenerator` with the same checks, the same output lines and the same
+   generated data (a test regenerates the data and compares it with the committed `data/`).
 
 ## 2. Structure: one responsibility per class
 
 | Package | Class | Its one job | Changes when… |
 |---|---|---|---|
-| `domain` | `Trip` (sealed), `StandardTrip`, `PoolTrip` | What a trip is; refuses invalid state | a trip kind is added |
+| `domain` | `Trip` | What a trip is; refuses invalid state | a field is added to every trip |
+| | `TripType`, `TripShare` | The contract every trip type meets: its code and its settlement rule | the contract itself changes |
+| | `TripTypeRegistry` | Code → trip type; refuses duplicate or invalid codes | never, for a new type |
+| `triptypes` | `StandardTripType`, `PoolTripType` | One type's money rule each (80%; 70% plus pool fare and note) | the business changes that type's share |
 | `parsing` | `TripLogParser` | Log text → `Trip`, or a precise rejection | the log format changes |
-| `settlement` | `SettlementPolicy` | The money rules (80% / 70%, pool notes) | the business changes a share |
-| | `FileTally` | Running totals for one thread | new totals are needed |
+| `settlement` | `FileTally` | Running totals for one thread | new totals are needed |
 | | `SettlementJob` | Parallel run, failure handling, merge | the concurrency strategy changes |
 | | `SettlementResult`, `SettlementStats` | Immutable outcome | the outcome gains a field |
 | `reconciliation` | `Reconciliation`, `SummaryWriter` | Check the books balance; write the summary for finance | finance needs a new check or figure |
 | `report` | `ReportPrinter` | The payout report format | finance changes the report |
-| (root) | `BatchTally` | Command line, plus the provided harness | a command is added |
+| `app` | `CommandLine` | Choose the command; hold the list of registered trip types | a command or a trip type is added |
+| | `DailySettlement` | One day's flow: settle, reconcile, summary, report | the order of those steps changes |
+| | `TripLogDirectory` | List and open the day's logs, counting readers | where or how logs are stored changes |
+| `harness` | `StressHarness`, `SampleDataGenerator` | The provided measuring tools | the measurement changes |
+| (root) | `BatchTally` | Entry point: wires real paths, streams and clock, exits with the status | never, in practice |
 
 The test for splitting was whether something **changes for a different reason**
 (the Single Responsibility Principle). It was not done to reach a particular number of
@@ -42,17 +52,19 @@ one cannot accidentally touch the other.
 
 Where the other SOLID principles actually appear, and where they deliberately do not:
 
+- **Open/closed: followed for trip types** (section 6). Each trip type is a class that
+  implements `TripType`. Adding deliveries means adding a class and registering it; the parser,
+  the settlement job, the tallies, reconciliation and the report do not change.
 - **Dependency inversion: used where it pays.** `SettlementJob` receives a `LogOpener`
-  (a one-method interface) instead of opening files itself. `BatchTally` passes its counting
-  `openLog`, so the harness's reader counters still work. The tests pass a counting or a
-  deliberately hanging opener to prove that readers are closed and that timeouts work.
-- **Open/closed: deliberately *not* followed for trip types** (section 6). Adding deliveries
-  *does* require editing `SettlementPolicy`. That edit is the point: the compiler insists on
-  it. A design that is "open for extension" through a registry of rule objects would let
-  someone add a trip type and forget to register its rule. That is exactly the silent
-  failure the founder described.
-- **No interfaces with only one implementation** just for the sake of it. `SettlementPolicy`,
-  `TripLogParser` and `ReportPrinter` are concrete classes.
+  (a one-method interface) instead of opening files itself; `DailySettlement` passes
+  `TripLogDirectory::open`, so the harness's reader counters still work, and the tests pass a
+  counting or a deliberately hanging opener. `StressHarness` receives a `Settler`, so its own
+  checks can be tested with chosen results. `CommandLine` and `DailySettlement` receive their
+  paths, output streams and `Clock`, so the tests run them against temporary folders with a
+  fixed time and read exactly what they print.
+- **No interfaces with only one implementation** just for the sake of it. `TripLogParser`,
+  `Reconciliation` and `ReportPrinter` are concrete classes. `TripType` has two implementations
+  today and exists because a third is coming.
 
 ## 3. Concurrency: no shared mutable state (D1, D3, D7)
 
@@ -136,44 +148,76 @@ have spaces around them, so `Standard` and ` POOL` are rejected rather than gues
 
 ## 6. Trip types, and adding deliveries safely
 
-**How trip types are represented.** `Trip` is a **sealed interface** that `permits` exactly
-`StandardTrip` and `PoolTrip`, both records. The compiler therefore knows the complete list.
+**How trip types are represented.** A `Trip` is a record that holds its `TripType`. `TripType`
+is an interface with two methods: `code()`, the text in the TYPE column of the logs, and
+`settle(Trip)`, which returns a `TripShare` (what the driver earns, what counts towards pool
+fares, and an optional pool note). `StandardTripType` and `PoolTripType` are its two
+implementations, one class per type.
 
-**How each type's rules are defined and selected.** In one place,
-`SettlementPolicy.settle(Trip)`:
+**How each type's rules are defined and selected.** Each type's rule lives in its own class:
 
 ```java
-return switch (trip) {          // no default branch, on purpose
-    case StandardTrip t -> ...80%...
-    case PoolTrip t     -> ...70%, counts the fare towards pool fares, writes a note...
-};
+public record PoolTripType() implements TripType {
+    public String code() { return "POOL"; }
+    public TripShare settle(Trip trip) { ...70%, counts the fare towards pool fares, writes a note... }
+}
 ```
 
-Because the interface is sealed and there is no `default` branch, this switch is checked for
-completeness at compile time.
+The application settles exactly the types in one list, in `CommandLine`:
 
-**What happens with an unsupported type in the logs.** `TripLogParser` looks the code up in
-its table (`STANDARD`, `POOL`). Anything else aborts the run with the file and line.
+```java
+public static final TripTypeRegistry TRIP_TYPES = TripTypeRegistry.of(new StandardTripType(), new PoolTripType());
+```
 
-**What happens when a developer adds `DeliveryTrip`.** Every place that needs a change is
-caught, and none depends on someone remembering:
+`TripLogParser` looks each row's code up in that registry and builds the `Trip` with the type it
+finds. `SettlementJob` then calls `trip.type().settle(trip)`. No code anywhere branches on the
+kind of trip, so there is no `if`/`switch` to keep in step with the list of types.
 
-| Place | If it is forgotten | Shown in |
+**What happens with an unsupported type in the logs.** The registry has no entry for it, so the
+parser rejects the row and the run aborts with the file and line:
+`unknown trip type 'DELIVERY'`. It is never dropped or paid at a default rate.
+
+**What happens when a developer adds deliveries.** They write one class and add it to the list:
+
+```java
+public record DeliveryTripType() implements TripType {
+    public String code() { return "DELIVERY"; }
+    public TripShare settle(Trip trip) { return TripShare.driverOnly(TripType.percentOf(trip.farePesewas(), ...)); }
+}
+```
+
+That is a change to 2 files, one of them new. The parser, the settlement job, `FileTally`,
+reconciliation, the report and the existing trip types are untouched; the summary lists the new
+type under its code automatically. `evidence/after/step8-adding-a-trip-type.txt` shows this done
+in a throwaway copy, with a day containing a DELIVERY row settling and passing all five checks.
+
+Every way of getting it wrong is caught, and none depends on someone remembering:
+
+| Mistake | What happens | Shown in |
 |---|---|---|
-| Add `DeliveryTrip` to `permits` in `Trip` | **Compile error:** "class is not allowed to extend sealed class: Trip" | `evidence/after/step4-delivery-compile-check.txt` (A) |
-| Write its rules in `SettlementPolicy` | **Compile error:** "the switch expression does not cover all possible input values" | same file (B) |
-| Register its type code in `TripLogParser` | **Test fails:** `everyPermittedTripKindHasATypeCode` compares the parser's output with `Trip.class.getPermittedSubclasses()`. At runtime the rows would still be rejected loudly, never dropped. | `TripLogParserTest` |
-| Get its percentage right | **The run is refused:** the reconciliation check "no trip pays the driver more than its fare" fails. A typo of 700 instead of 70 was caught this way. | `evidence/after/step6-misset-share-check.txt` |
-| Its label in the summary | Set in the same switch, so it cannot be forgotten | — |
+| The class has no settlement rule | **Compile error:** "is not abstract and does not override abstract method settle(Trip)" | `step8-adding-a-trip-type.txt` (3) |
+| The class is written but not added to the list | **The run aborts** on the first DELIVERY row with file and line, before anything is paid | `AddingATripTypeTest`, `step3`/`step6-failure-cases.txt` |
+| Two types use the same code | **Refused at startup**: "trip type code 'DELIVERY' is registered twice"; nothing is settled | `step8-adding-a-trip-type.txt` (4), `TripTypeRegistryTest` |
+| A code that cannot appear in a log (empty, a comma, whitespace) | **Refused at startup** | `TripTypeRegistryTest` |
+| A wrong percentage (700 for 70) | **The run is refused:** the reconciliation check "no trip pays the driver more than its fare" fails | `evidence/after/step6-misset-share-check.txt`, `DailySettlementTest` |
 
 Compare the original: an `if/else if` with no `else`, so a new type compiled, ran and earned
 drivers nothing. That is the week of wrong totals the founder described.
 
+**The trade-off against the earlier design.** Until `a0e54df`, `Trip` was a sealed interface
+with an exhaustive `switch` in one `SettlementPolicy` class. The compiler then forced every new
+type into that switch, but adding a type meant editing the sealed interface, the policy and the
+parser. The registry design gives up that compile-time list in exchange for not modifying
+existing classes. What the compiler no longer checks, the design checks instead: a type that is
+not registered cannot be settled at all (its rows abort the run), and duplicate or invalid codes
+stop the program before it reads a file. Forgetting to register is therefore loud, not silent.
+
 **Not decided, and deliberately not invented** (recorded in [ASSUMPTIONS.md](ASSUMPTIONS.md)):
-the delivery driver share, whether deliveries carry extra data such as distance or parcel
-size, and whether the report needs a delivery line like the pool line. A record can carry
-extra fields, which is one reason a sealed interface of records was chosen over an `enum`
-with a percentage. An enum would force every trip type into the same shape.
+the delivery driver share, whether deliveries carry extra data such as distance or parcel size,
+and whether the report needs a delivery line like the pool line. A trip type is a class, not an
+`enum` constant with a percentage, so a delivery rule can be as complex as the business needs.
+If deliveries need extra columns, `Trip` and the parser would have to change; that is a change
+to the log format, which is a separate decision.
 
 ## 7. The improvement: a reconciliation summary
 
@@ -200,7 +244,7 @@ written to a temporary file and then moved into place, so nobody can open a half
 
 **Why this improvement.** It replaces the manual step the brief names. Gross fares and trip
 counts give finance figures to match against the booking system and the bank. And it catches
-the one delivery mistake the compiler cannot: a wrong number.
+the one delivery mistake neither the compiler nor the registry can: a wrong number.
 
 **Design choices and trade-offs:**
 - **A separate file, not stdout.** The report must stay byte-identical.
@@ -219,12 +263,24 @@ the one delivery mistake the compiler cannot: a wrong number.
 
 - **One bad line blocks every payout for the day.** That is intended, but operations need
   a fast way to correct a file and re-run.
-- **Paths and limits are fixed in code:** `data/`, `settlement-summary.txt`, 60 s, 8 threads
-  for `run`. They match the original program. Making them configurable is easy but was not
-  asked for.
-- **`openLog` uses `FileReader`, which uses the platform's default character set.** It is kept
-  because it is part of the provided harness. On Java 18 and later the default is UTF-8, and
+- **Paths and limits are fixed in code:** `data/` and `settlement-summary.txt` (in
+  `BatchTally`), 60 s, 8 threads for `run`. They match the original program. The classes already
+  receive the paths through their constructors, so making them configurable would only touch
+  `BatchTally`, but it was not asked for.
+- **`TripLogDirectory.open` uses `FileReader`, which uses the platform's default character
+  set.** It is kept from the provided `openLog`. On Java 18 and later the default is UTF-8, and
   the logs are ASCII.
+- **Trip types are registered in code.** Adding one needs a build and a release; a type cannot
+  be switched on by configuration. For payroll rules that is deliberate.
 - **Stress runs and tests show that no race appeared in the runs made; they are not a proof.**
   The argument for correctness is the design (no shared mutable state), and the evidence backs
   it up.
+
+## 9. Quality gates
+
+`mvn verify` fails the build unless every line, branch and bytecode instruction is covered
+(JaCoCo) and every mutant PIT generates is killed (`mutationThreshold` 100). Coverage shows the
+code ran; mutation testing shows the tests would notice if it were wrong. `BatchTally` is
+excluded from both: it only wires real paths and streams and calls `System.exit`, which would
+stop the test JVM. Everything it calls is tested through `CommandLine`. The numbers are in
+[TESTING_AND_EVIDENCE.md §7](TESTING_AND_EVIDENCE.md#7-coverage-and-mutation-testing).

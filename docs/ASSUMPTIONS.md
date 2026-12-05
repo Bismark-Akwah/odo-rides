@@ -46,10 +46,12 @@ requirement.
 ## 4. Questions for the business
 
 1. **What share does a delivery driver keep?** The code deliberately has no delivery rules
-   until this is decided. Adding them is described in
+   until this is decided. Once it is, adding them is one new trip type class and one line in
+   the list of registered types, as described in
    [DESIGN_DECISIONS.md §6](DESIGN_DECISIONS.md#6-trip-types-and-adding-deliveries-safely).
 2. **Do deliveries carry extra data** (distance, parcel size, waiting time) that the share
-   depends on? The log format would need another column.
+   depends on? The log format would need another column, and `Trip` and the parser would
+   change with it.
 3. **Should the report have a delivery line**, like "Pool fares collected"? The report format is
    a contract with finance, so it will not change without that decision.
 4. **Should a repeated trip ID be an error?** Today it would be paid twice.
