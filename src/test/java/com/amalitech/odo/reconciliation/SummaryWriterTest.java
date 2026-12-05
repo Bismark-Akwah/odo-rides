@@ -2,11 +2,17 @@ package com.amalitech.odo.reconciliation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -81,6 +87,44 @@ class SummaryWriterTest {
         SummaryWriter.write(target, "today: ABORTED");
 
         assertEquals("today: ABORTED", Files.readString(target));
+        try (Stream<Path> files = Files.list(dir)) {
+            assertEquals(List.of(target), files.toList());
+        }
+    }
+
+    @Test
+    void fallsBackToAnOrdinaryMoveWhereAtomicMovesAreNotSupported() throws Exception {
+        Path target = dir.resolve("settlement-summary.txt");
+        Files.writeString(target, "yesterday: SETTLED");
+        List<List<CopyOption>> moves = new ArrayList<>();
+
+        SummaryWriter.write(target, "today: SETTLED", (from, to, options) -> {
+            moves.add(List.of(options));
+            if (moves.get(moves.size() - 1).contains(StandardCopyOption.ATOMIC_MOVE)) {
+                throw new AtomicMoveNotSupportedException(from.toString(), to.toString(), "not on this file system");
+            }
+            Files.move(from, to, options);
+        });
+
+        assertEquals(List.of(
+                List.of(StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE),
+                List.<CopyOption>of(StandardCopyOption.REPLACE_EXISTING)), moves);
+        assertEquals("today: SETTLED", Files.readString(target));
+        try (Stream<Path> files = Files.list(dir)) {
+            assertEquals(List.of(target), files.toList());
+        }
+    }
+
+    @Test
+    void aFailedMoveLeavesTheEarlierFileAndNoTemporaryFileAndIsReported() throws Exception {
+        Path target = dir.resolve("settlement-summary.txt");
+        Files.writeString(target, "yesterday: SETTLED");
+
+        IOException e = assertThrows(IOException.class, () -> SummaryWriter.write(target, "today: SETTLED",
+                (from, to, options) -> { throw new IOException("disk full"); }));
+
+        assertEquals("disk full", e.getMessage());
+        assertEquals("yesterday: SETTLED", Files.readString(target));
         try (Stream<Path> files = Files.list(dir)) {
             assertEquals(List.of(target), files.toList());
         }

@@ -3,6 +3,7 @@ package com.amalitech.odo.reconciliation;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -83,19 +84,31 @@ public final class SummaryWriter {
                 + "No payout figures were produced. Do not pay from any earlier summary or report." + NL;
     }
 
+    /** Moves a file; {@code Files::move} in production, replaceable in tests. */
+    @FunctionalInterface
+    interface FileMover {
+        void move(Path source, Path target, CopyOption... options) throws IOException;
+    }
+
     /**
      * Writes the summary so that a reader never sees a half-written file: the text goes to a
-     * temporary file next to the target, which is then moved into place in one step.
+     * temporary file next to the target, which is then moved into place in one step. On a file
+     * system that cannot move atomically, it falls back to an ordinary move.
      */
     public static void write(Path target, String content) throws IOException {
+        write(target, content, Files::move);
+    }
+
+    /** {@link #write(Path, String)} with the move step supplied, so tests can simulate a file system without atomic moves. */
+    static void write(Path target, String content, FileMover mover) throws IOException {
         Path dir = target.toAbsolutePath().getParent();
         Path tmp = Files.createTempFile(dir, target.getFileName().toString(), ".tmp");
         try {
             Files.writeString(tmp, content, StandardCharsets.UTF_8);
             try {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                mover.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                mover.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
             Files.deleteIfExists(tmp);
